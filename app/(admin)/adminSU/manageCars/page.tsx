@@ -3,7 +3,6 @@ import { fetchDisplayManageCars } from "@/lib/supabase/queries/admin/fetchManage
 import CarsPageClient from "@/components/admin/cars/CarsPageClient";
 import { Suspense } from "react";
 import LoadingSpinner from "@/components/admin/LoadingSpinner";
-import { Car } from "@/types";
 import { RealtimeCarsRefresher } from "@/components/admin/cars/RealtimeCarsRefresher";
 import { headers } from "next/headers";
 
@@ -29,14 +28,10 @@ const ManageCarsPage = async ({ searchParams }: ManageCarsPageProps) => {
     // Note: The client-side effect will still enforce grid on mobile if user tries to force 'list' via URL.
     const view = resolvedSearchParams?.view || (isMobile ? 'grid' : 'list');
     
-    let cars: Car[];
-    if (query) {
-        cars = await fetchCars(query);
-    } else {
-        cars = await fetchDisplayManageCars();
-    }
-    
-    const carStatuses = await fetchCarStatuses();
+    const [cars, carStatuses] = await Promise.all([
+        query ? fetchCars(query) : fetchDisplayManageCars(),
+        fetchCarStatuses(),
+    ]);
 
     return (
         <Suspense fallback={<div className="flex justify-center items-center h-full w-full"><LoadingSpinner /></div>}>

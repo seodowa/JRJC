@@ -1,22 +1,26 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
+import Image from "next/image";
 import InputField from "@/components/InputField";
+import { isOptimizableImageSrc } from "@/utils/imageUtils";
 import SelectCar from "@/components/SelectCar";
 import { useCarPricing } from "@/hooks/useCarPricing";
 import { useRentalCalculation } from "@/hooks/useRentalCalculation";
-import PickerProvider from '@/components/ui/PickerProvider';
-import dayjs, { Dayjs } from 'dayjs';
-import { MobileTimePicker } from "@mui/x-date-pickers";
+import dayjs from 'dayjs';
 import { Car } from "@/types";
 import { fetchCars } from "@/lib/supabase/queries/client/fetchCars";
 import { createBooking } from "@/lib/supabase/mutations/createBooking";
-import BookingCalendar from "@/components/BookingCalendar";
 import BookingSummary from "@/components/BookingSummary";
+
+const TimePickerField = dynamic(() => import("@/components/TimePickerField"), { ssr: false });
+const BookingCalendar = dynamic(() => import("@/components/BookingCalendar"), { ssr: false });
 import { buttonClass } from "@/components/ui/button";
 import { sendBookingConfirmationService } from "@/app/services/bookingService";
 import { createClient } from "@/utils/supabase/client"; 
 import { useCMS } from "@/app/(client)/context/CMSContext";
+import { toast } from "sonner";
 
 interface PersonalInfo {
   firstName: string;
@@ -67,15 +71,13 @@ const BookingPage: React.FC = () => {
   const [idUploadError, setIdUploadError] = useState<string | null>(null);
 
   const [selectedCar, setSelectedCar] = useState<number | null>(null);
-  const { pricingData, loading, error, calculatePrice } = useCarPricing(selectedCar);
   const [selectedCarData, setSelectedCarData] = useState<any>(null);
+  const { pricingData, loading, error, calculatePrice } = useCarPricing(selectedCar, selectedCarData?.price);
   const [showConfirm, setShowConfirm] = useState(false);
   const [currentStep, setCurrentStep] = useState<number>(1);
-  const [selectedTime, setSelectedTime] = useState<Dayjs | null>(null);
   const [cars, setCars] = useState<Car[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [bookingSuccess, setBookingSuccess] = useState(false);
   const [dateRangeError, setDateRangeError] = useState<string | null>(null);
   
   const [notificationPreferences, setNotificationPreferences] = useState<string[]>(['SMS']);
@@ -88,8 +90,15 @@ const BookingPage: React.FC = () => {
       .channel('realtime-bookings')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'bookings' },
-        (payload) => {
+        { event: '*', schema: 'public', table: 'Booking_Details' },
+        () => {
+          setRefreshKey((prev) => prev + 1);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'Car_Models' },
+        () => {
           setRefreshKey((prev) => prev + 1);
         }
       )
@@ -204,8 +213,6 @@ const BookingPage: React.FC = () => {
               const newBookingId = result.booking.Booking_ID;
       const statusText = "Pending";
 
-      setBookingSuccess(true);
-
       await sendBookingConfirmationService(
         newBookingId,
         totalPayment,
@@ -217,19 +224,22 @@ const BookingPage: React.FC = () => {
         finalPreferenceString 
       );
 
-      setTimeout(() => {
-        setShowConfirm(false);
-        setPersonalInfo({ firstName: "", lastName: "", suffix: "", email: "", mobileNumber: "" });
-        setRentalInfo({ area: "", startDate: "", endDate: "", selfDrive: "", duration: "", time: "" });
-        setPaymentInfo({ referenceNumber: "" });
-        setValidIdPath(null); // Reset ID path
-        setSelectedCar(null);
-        setSelectedCarData(null);
-        setCurrentStep(1);
-        setBookingSuccess(false);
-        setNotificationPreferences(['SMS']); 
-        setRefreshKey(prev => prev + 1);
-      }, 3000);
+      toast.success("Booking sent for confirmation", {
+        description: `Booking #${newBookingId} received. You will be notified once confirmed.`,
+        duration: 6000,
+      });
+
+      setShowConfirm(false);
+      setPersonalInfo({ firstName: "", lastName: "", suffix: "", email: "", mobileNumber: "" });
+      setRentalInfo({ area: "", startDate: "", endDate: "", selfDrive: "", duration: "", time: "" });
+      setPaymentInfo({ referenceNumber: "" });
+      setValidIdPath(null);
+      setSelectedCar(null);
+      setSelectedCarData(null);
+      setDateRangeError(null);
+      setCurrentStep(1);
+      setNotificationPreferences(['SMS']);
+      setRefreshKey((prev) => prev + 1);
       
     } catch (error) {
       console.error("Booking submission error:", error);
@@ -431,12 +441,13 @@ const BookingPage: React.FC = () => {
               <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="md:col-span-2">
-                    <label className="field-label">Select car <span className="text-red-500">*</span></label>
+                    <label id="select-car-label" className="field-label">Select car <span className="text-red-500">*</span></label>
                     <SelectCar 
                         selectedCar={selectedCar} 
                         setSelectedCar={setSelectedCar} 
                         onCarSelect={setSelectedCarData} 
-                        cars={cars} 
+                        cars={cars}
+                        labelId="select-car-label"
                     />
                   </div>
                   <div><label className="field-label">Transmission</label><input type="text" disabled value={selectedCarData?.transmission || "—"} className="field" /></div>
@@ -452,20 +463,19 @@ const BookingPage: React.FC = () => {
                   </div>
                   <div>
                     <label className="field-label">Pick-up time <span className="text-red-500">*</span></label>
-                    <PickerProvider>
-                      <MobileTimePicker label="Select time" value={selectedTime} onChange={(newTime: Dayjs | null) => { setSelectedTime(newTime); const timeString = newTime ? newTime.format('HH:mm') : ''; setRentalInfo(prev => ({ ...prev, time: timeString })); }} ampm={true} minutesStep={30} slotProps={{ textField: { required: true, fullWidth: true, size: "small" } }} />
-                    </PickerProvider>
+                    <TimePickerField
+                      value={rentalInfo.time}
+                      onChange={(timeString) => setRentalInfo((prev) => ({ ...prev, time: timeString }))}
+                    />
                   </div>
                   <div className="md:col-span-2">
-                    <BookingCalendar 
-                        key={refreshKey} 
-                        selectedCar={selectedCarData?.id} 
-                        startDate={rentalInfo.startDate} 
-                        endDate={rentalInfo.endDate} 
-                        onStartDateChange={(date) => setRentalInfo(prev => ({ ...prev, startDate: date }))} 
-                        onEndDateChange={(date) => setRentalInfo(prev => ({ ...prev, endDate: date }))} 
-                        onRangeError={setDateRangeError} 
-                        minDate={dayjs()} 
+                    <BookingCalendar
+                        selectedCar={selectedCarData?.id}
+                        startDate={rentalInfo.startDate}
+                        endDate={rentalInfo.endDate}
+                        onStartDateChange={(date) => setRentalInfo(prev => ({ ...prev, startDate: date }))}
+                        onEndDateChange={(date) => setRentalInfo(prev => ({ ...prev, endDate: date }))}
+                        onRangeError={setDateRangeError}
                     />
                     {dateRangeError && <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-md"><p className="text-sm text-red-700">{dateRangeError}</p></div>}
                   </div>
@@ -547,7 +557,15 @@ const BookingPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex justify-center">
-                    <img src={qrCodeUrl} alt="QR Code" className="h-56 w-56 rounded-md border border-ink bg-white p-3" />
+                    <Image
+                      src={qrCodeUrl}
+                      alt="GCash payment QR code"
+                      width={224}
+                      height={224}
+                      sizes="224px"
+                      unoptimized={!isOptimizableImageSrc(qrCodeUrl)}
+                      className="h-56 w-56 rounded-md border border-ink bg-white object-contain p-3"
+                    />
                   </div>
                 </div>
               </div>
@@ -560,90 +578,79 @@ const BookingPage: React.FC = () => {
             {showConfirm && (
               <div className="fixed inset-0 bg-ink/40 flex items-center justify-center z-50">
                 <div className="w-96 max-w-[calc(100%-2rem)] rounded-md bg-surface p-6 shadow-xl">
-                  {bookingSuccess ? (
-                    <div className="text-center">
-                      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-forest-tint text-xl text-forest">✓</div>
-                      {/* UPDATED: Success Title */}
-                      <h2 className="text-lg font-semibold text-gray-900 mb-2">Booking Sent for Confirmation</h2>
-                      <p className="text-sm text-gray-600 mb-4">Your booking has been successfully submitted. Redirecting...</p>
+                  <h2 className="text-lg font-semibold text-gray-900 mb-2 text-center">
+                    {submitting ? "Submitting Booking..." : "Confirmation"}
+                  </h2>
+                  
+                  {/* UPDATED: Reminders Section */}
+                  {!submitting && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-md p-3 mb-4">
+                       <h4 className="text-xs font-bold text-amber-800 uppercase tracking-wide mb-1">Reminders</h4>
+                       <ul className="text-sm text-amber-800 space-y-1 list-disc list-inside">
+                         <li>Make sure all your details are correct.</li>
+                         <li>Booking fee is <strong>non-refundable</strong>.</li>
+                         <li>Your booking will be reviewed and you will be notified when it is confirmed.</li>
+                       </ul>
                     </div>
-                  ) : (
+                  )}
+
+                  {submitError && (
+                    <div className="bg-red-50 border border-red-200 rounded-md p-3 mb-4">
+                      <p className="text-sm text-red-600">{submitError}</p>
+                    </div>
+                  )}
+
+                  {!submitting && (
                     <>
-                      <h2 className="text-lg font-semibold text-gray-900 mb-2 text-center">
-                        {submitting ? "Submitting Booking..." : "Confirmation"}
-                      </h2>
-                      
-                      {/* UPDATED: Reminders Section */}
-                      {!submitting && (
-                        <div className="bg-amber-50 border border-amber-200 rounded-md p-3 mb-4">
-                           <h4 className="text-xs font-bold text-amber-800 uppercase tracking-wide mb-1">Reminders</h4>
-                           <ul className="text-sm text-amber-800 space-y-1 list-disc list-inside">
-                             <li>Make sure all your details are correct.</li>
-                             <li>Booking fee is <strong>non-refundable</strong>.</li>
-                             <li>Your booking will be reviewed and you will be notified when it is confirmed.</li>
-                           </ul>
+                      <div className="mb-4">
+                        <p className="text-sm font-medium text-gray-700 mb-2">Where should we send notifications? <span className="text-red-500">*</span></p>
+                        
+                        <div className="flex gap-4">
+                          <label className="flex items-center space-x-2 cursor-pointer">
+                            <input 
+                              type="checkbox" 
+                              checked={notificationPreferences.includes('SMS')} 
+                              onChange={() => handleNotificationToggle('SMS')} 
+                              className="form-checkbox h-4 w-4 text-blue-600 rounded" 
+                            />
+                            <span className="text-sm text-gray-700">SMS</span>
+                          </label>
+                          <label className={`flex items-center space-x-2 ${!personalInfo.email ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+                            <input 
+                              type="checkbox" 
+                              checked={notificationPreferences.includes('Email')} 
+                              onChange={() => handleNotificationToggle('Email')} 
+                              disabled={!personalInfo.email} 
+                              className="form-checkbox h-4 w-4 text-blue-600 rounded disabled:bg-gray-300" 
+                            />
+                            <span className="text-sm text-gray-700">Email</span>
+                          </label>
                         </div>
-                      )}
+                        
+                        {notificationPreferences.length === 0 && (
+                          <p className="text-xs text-red-500 mt-1">Please select at least one notification method.</p>
+                        )}
+                        {!personalInfo.email && (
+                          <p className="text-xs text-gray-500 mt-1">Provide an email in Step 1 to enable Email notifications.</p>
+                        )}
+                      </div>
 
-                      {submitError && (
-                        <div className="bg-red-50 border border-red-200 rounded-md p-3 mb-4">
-                          <p className="text-sm text-red-600">{submitError}</p>
-                        </div>
-                      )}
-
-                      {!submitting && (
-                        <>
-                          <div className="mb-4">
-                            <p className="text-sm font-medium text-gray-700 mb-2">Where should we send notifications? <span className="text-red-500">*</span></p>
-                            
-                            <div className="flex gap-4">
-                              <label className="flex items-center space-x-2 cursor-pointer">
-                                <input 
-                                  type="checkbox" 
-                                  checked={notificationPreferences.includes('SMS')} 
-                                  onChange={() => handleNotificationToggle('SMS')} 
-                                  className="form-checkbox h-4 w-4 text-blue-600 rounded" 
-                                />
-                                <span className="text-sm text-gray-700">SMS</span>
-                              </label>
-                              <label className={`flex items-center space-x-2 ${!personalInfo.email ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
-                                <input 
-                                  type="checkbox" 
-                                  checked={notificationPreferences.includes('Email')} 
-                                  onChange={() => handleNotificationToggle('Email')} 
-                                  disabled={!personalInfo.email} 
-                                  className="form-checkbox h-4 w-4 text-blue-600 rounded disabled:bg-gray-300" 
-                                />
-                                <span className="text-sm text-gray-700">Email</span>
-                              </label>
-                            </div>
-                            
-                            {notificationPreferences.length === 0 && (
-                              <p className="text-xs text-red-500 mt-1">Please select at least one notification method.</p>
-                            )}
-                            {!personalInfo.email && (
-                              <p className="text-xs text-gray-500 mt-1">Provide an email in Step 1 to enable Email notifications.</p>
-                            )}
-                          </div>
-
-                          <div className="text-sm text-gray-700 mb-4 p-3 bg-gray-50 rounded-md">
-                            <div className="flex justify-between"><span>Total Payment:</span><span className="font-semibold">₱{totalPayment}</span></div>
-                          </div>
-                        </>
-                      )}
-
-                      <div className="flex justify-between gap-3">
-                        <button onClick={handleCancelConfirm} disabled={submitting} className={buttonClass("secondary", "md", "flex-1")}>Cancel</button>
-                        <button 
-                          onClick={handleFinalSubmit} 
-                          disabled={submitting || notificationPreferences.length === 0} 
-                          className={buttonClass("primary", "md", "flex-1")}
-                        >
-                          {submitting ? 'Processing...' : 'Confirm'}
-                        </button>
+                      <div className="text-sm text-gray-700 mb-4 p-3 bg-gray-50 rounded-md">
+                        <div className="flex justify-between"><span>Total Payment:</span><span className="font-semibold">₱{totalPayment}</span></div>
                       </div>
                     </>
                   )}
+
+                  <div className="flex justify-between gap-3">
+                    <button onClick={handleCancelConfirm} disabled={submitting} className={buttonClass("secondary", "md", "flex-1")}>Cancel</button>
+                    <button 
+                      onClick={handleFinalSubmit} 
+                      disabled={submitting || notificationPreferences.length === 0} 
+                      className={buttonClass("primary", "md", "flex-1")}
+                    >
+                      {submitting ? 'Processing...' : 'Confirm'}
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

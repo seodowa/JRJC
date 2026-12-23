@@ -4,6 +4,7 @@ import { fetchUser } from '@/lib/supabase/queries/admin/fetchUser';
 import { fetchOngoingBookings } from '@/lib/supabase/queries/admin/fetchOngoingBookings';
 import { fetchPendingBookings } from '@/lib/supabase/queries/admin/fetchPendingBookings';
 import { fetchAllReviews } from '@/lib/supabase/queries/admin/fetchReviews';
+import { CAR_STATUS_AVAILABLE_ID } from '@/lib/carStatus';
 import WelcomeMessage from '@/components/admin/dashboard/WelcomeMessage';
 import Bookings from '@/components/admin/dashboard/Bookings';
 import CustomCalendar from '@/components/admin/dashboard/CustomCalendar';
@@ -14,24 +15,19 @@ import { RealtimeRefresher } from '@/components/admin/dashboard/RealtimeRefreshe
 export default async function DashboardPage() {
   const cardBaseStyle = "rounded-md border border-line bg-surface p-6";
 
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
   // Fetch all data in parallel
-  const [cars, user, ongoingBookings, pendingBookings, allReviews] = await Promise.all([
+  const [cars, user, ongoingBookings, pendingBookings, recentReviews] = await Promise.all([
     fetchDashboardCars(),
     fetchUser(),
     fetchOngoingBookings(),
     fetchPendingBookings(),
-    fetchAllReviews()
+    fetchAllReviews({ since: thirtyDaysAgo }),
   ]);
 
-  // Filter reviews for the last 30 days and sort by recent
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-  const recentReviews = allReviews
-    .filter(review => new Date(review.createdAt) > thirtyDaysAgo)
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-  const availableCars = cars.filter(car => car.status_id === 1).length;
+  const availableCars = cars.filter(car => car.status_id === CAR_STATUS_AVAILABLE_ID).length;
   const kpis = [
     { label: 'Pending', value: pendingBookings.length, note: 'Need approval' },
     { label: 'On trip', value: ongoingBookings.length, note: 'Ongoing bookings' },

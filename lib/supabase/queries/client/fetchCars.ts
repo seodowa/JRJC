@@ -1,6 +1,7 @@
 // utils/supabase/carQueries.ts
 import { createClient } from "@/utils/supabase/client";
 import { Car, CarPricing, CarStatus } from "@/types";
+import { isCarAvailable } from "@/lib/carStatus";
 
 export const fetchCars = async (query?: string): Promise<Car[]> => {
   const supabase = createClient();
@@ -39,7 +40,7 @@ export const fetchCars = async (query?: string): Promise<Car[]> => {
     const transformedCars: Car[] = carsData?.map(car => {
       const carPricing: CarPricing[] = car.Car_Pricing?.map((price: any) => ({
         Car_ID: price.Car_ID,
-        Location: price.Location?.location_name,
+        Location: price.Location?.location_name ?? "",
         Price_12_Hours: price.Price_12_Hours,
         Price_24_Hours: price.Price_24_Hours
       })) || [];
@@ -51,11 +52,11 @@ export const fetchCars = async (query?: string): Promise<Car[]> => {
         year: car.Year_Model,
         transmission: car.Transmission_Types?.Name || "Unknown",
         fuelType: car.Fuel_Types?.Fuel || "Unknown",
-        image: car.image,
+        image: car.image ?? undefined,
         price: carPricing,
         seats: car.Number_Of_Seats,
-        available: car.Available || true,
-        color: car.color_code,
+        available: isCarAvailable(car.status_id, car.Car_Status),
+        color: car.color_code ?? undefined,
         status: car.Car_Status ? { id: car.Car_Status.id, status: car.Car_Status.status } : undefined
       };
     }) || [];
@@ -88,7 +89,7 @@ export const fetchSpecificCarPricing = async ( car_id: number ): Promise<CarPric
     const transformedCarPrices: CarPricing[] = priceData.map( price => (
       {
         Car_ID: price.Car_ID,
-        Location: price.Location?.location_name,
+        Location: price.Location?.location_name ?? "",
         Price_12_Hours: price.Price_12_Hours,
         Price_24_Hours: price.Price_24_Hours
       }
@@ -118,6 +119,10 @@ export const fetchSpecificCar = async (car_id: number): Promise<Car> => {
         ),
         Fuel_Types (
           Fuel
+        ),
+        Car_Status (
+          id,
+          status
         )
       `).eq("Model_ID", car_id)
       .eq('is_deleted', false);
@@ -126,8 +131,9 @@ export const fetchSpecificCar = async (car_id: number): Promise<Car> => {
       throw new Error(carsError.message);
     }
 
-    const transformedCar: Car[] = carData.map( car => (
-      {
+    const transformedCar: Car[] = carData.map(car => {
+      const carStatus = Array.isArray(car.Car_Status) ? car.Car_Status[0] : car.Car_Status;
+      return {
           id: car.Model_ID,
           brand: car.Manufacturer?.Manufacturer_Name,
           model: car.Model_Name,
@@ -135,12 +141,12 @@ export const fetchSpecificCar = async (car_id: number): Promise<Car> => {
           transmission: car.Transmission_Types?.Name || "Unknown",
           fuelType: car.Fuel_Types?.Fuel || "Unknown",
           seats: car.Number_Of_Seats,
-          available: car.Available || true,
-          color: car.color_code,
+          available: isCarAvailable(car.status_id, carStatus),
+          color: car.color_code ?? undefined,
           price: undefined,
-          status: undefined
-      }
-    ))
+          status: carStatus ? { id: carStatus.id, status: carStatus.status } : undefined
+      };
+    });
 
     return transformedCar[0];
 
@@ -149,6 +155,46 @@ export const fetchSpecificCar = async (car_id: number): Promise<Car> => {
     throw error;
   }
 }
+
+export type CarOption = Pick<Car, 'id' | 'brand' | 'model' | 'year'>;
+
+export const fetchCarOptions = async (): Promise<CarOption[]> => {
+  const supabase = createClient();
+
+  try {
+    const { data, error } = await supabase
+      .from("Car_Models")
+      .select(`
+        Model_ID,
+        Model_Name,
+        Year_Model,
+        Manufacturer (
+          Manufacturer_Name
+        )
+      `)
+      .eq('is_deleted', false)
+      .order('Model_Name', { ascending: true });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return (data ?? []).map((car) => {
+      const manufacturer = Array.isArray(car.Manufacturer)
+        ? car.Manufacturer[0]
+        : car.Manufacturer;
+      return {
+        id: car.Model_ID,
+        brand: manufacturer?.Manufacturer_Name ?? "",
+        model: car.Model_Name,
+        year: car.Year_Model,
+      };
+    });
+  } catch (error) {
+    console.error("Error fetching car options:", error);
+    throw error;
+  }
+};
 
 export const fetchCarStatuses = async (): Promise<CarStatus[]> => {
     const supabase = createClient();

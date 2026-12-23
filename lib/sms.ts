@@ -35,6 +35,7 @@ export const sendSMS = async (to: string, text: string) => {
         phoneNumbers: [to],
         simNumber: 1
       }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {

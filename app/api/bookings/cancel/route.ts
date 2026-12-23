@@ -1,36 +1,22 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/utils/supabase/admin';
 import { sendSMS } from '@/lib/sms';
+import { sendEmail } from '@/lib/nodemailer(smtp)/email';
 import { createHash } from 'crypto';
 
-// Helper for email (reusing the pattern from admin route)
-const sendEmail = async (to: string, subject: string, html: string) => {
-  try {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
-    await fetch(`${baseUrl}/api/email`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to, subject, html }),
-    });
-  } catch (error) {
-    console.error("Failed to send email:", error);
-  }
-};
-
-// Helper to fetch SMS templates from CMS
 const fetchSMSTemplates = async () => {
     const { data, error } = await supabaseAdmin
         .from('cms_content')
         .select('key, value')
         .eq('section', 'sms');
-    
+
     if (error) {
         console.error("Error fetching SMS templates:", error);
         return {};
     }
-    
+
     return data.reduce((acc, item) => {
-        acc[item.key] = item.value;
+        if (item.value != null) acc[item.key] = item.value;
         return acc;
     }, {} as Record<string, string>);
 };
@@ -44,56 +30,58 @@ export async function POST(req: Request) {
     }
 
     if (!otp) {
-        return NextResponse.json({ error: 'OTP is required' }, { status: 400 });
+      return NextResponse.json({ error: 'OTP is required' }, { status: 400 });
     }
 
-    // Fetch SMS templates dynamically
-    const smsTemplates = await fetchSMSTemplates();
+    const [smsTemplates, bookingResult] = await Promise.all([
+      fetchSMSTemplates(),
+      supabaseAdmin
+        .from('Booking_Details')
+        .select(`
+          Booking_Status_ID,
+          Notification_Preference,
+          cancellation_otp,
+          cancellation_otp_expiry,
+          Customer (Contact_Number, First_Name, Email)
+        `)
+        .eq('Booking_ID', bookingId)
+        .single(),
+    ]);
 
-    console.log(`Attempting to cancel booking: ${bookingId}`);
-
-    // 1. Fetch the booking to check validity and get customer details
-    const { data: booking, error: fetchError } = await supabaseAdmin
-      .from('Booking_Details')
-      .select(`
-        Booking_Status_ID,
-        Notification_Preference,
-        cancellation_otp,
-        cancellation_otp_expiry,
-        Customer (Contact_Number, First_Name, Email)
-      `)
-      .eq('Booking_ID', bookingId)
-      .single();
+    const { data: booking, error: fetchError } = bookingResult;
 
     if (fetchError || !booking) {
       return NextResponse.json({ error: 'Booking not found' }, { status: 404 });
     }
 
     // OTP Verification
+    if (!booking.cancellation_otp || !booking.cancellation_otp_expiry) {
+      return NextResponse.json({ error: 'Invalid or expired OTP' }, { status: 400 });
+    }
+
     const hashedOtp = createHash('sha256').update(otp).digest('hex');
-    
+
     if (booking.cancellation_otp !== hashedOtp) {
-        return NextResponse.json({ error: 'Invalid OTP' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid OTP' }, { status: 400 });
     }
 
     if (new Date() > new Date(booking.cancellation_otp_expiry)) {
-        return NextResponse.json({ error: 'OTP has expired' }, { status: 400 });
+      return NextResponse.json({ error: 'OTP has expired' }, { status: 400 });
     }
-
 
     // Check if cancellable (1=Pending, 2=Confirmed)
-    const validStatuses = [1, 2]; 
-    if (!validStatuses.includes(booking.Booking_Status_ID)) {
-       return NextResponse.json({ error: 'Booking cannot be cancelled in its current status' }, { status: 400 });
+    const validStatuses = [1, 2];
+    if (booking.Booking_Status_ID == null || !validStatuses.includes(booking.Booking_Status_ID)) {
+      return NextResponse.json({ error: 'Booking cannot be cancelled in its current status' }, { status: 400 });
     }
 
-    // 2. Update Status to 5 (Cancelled) and Clear OTP
+    // Update Status to 5 (Cancelled) and Clear OTP
     const { error: updateError } = await supabaseAdmin
       .from('Booking_Details')
-      .update({ 
-          Booking_Status_ID: 5,
-          cancellation_otp: null,
-          cancellation_otp_expiry: null
+      .update({
+        Booking_Status_ID: 5,
+        cancellation_otp: null,
+        cancellation_otp_expiry: null,
       })
       .eq('Booking_ID', bookingId);
 
@@ -102,12 +90,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Failed to update booking status' }, { status: 500 });
     }
 
-    // 3. Send Notification
+    // Send Notification
     if (booking.Customer) {
-      const customer = booking.Customer as any;
-      const firstName = customer.First_Name || 'Customer';
-      
-      // Use template from CMS, with a fallback
+      const customer = Array.isArray(booking.Customer) ? booking.Customer[0] : booking.Customer;
+      const firstName = customer?.First_Name || 'Customer';
+
       const messageTemplate = smsTemplates['booking_cancelled_by_user'] || 'Hi {name}, your booking (ID: {id}) has been successfully CANCELLED. We hope to see you again next time.';
       const message = messageTemplate
         .replace('{name}', firstName)
@@ -116,28 +103,24 @@ export async function POST(req: Request) {
       const subject = "Booking Cancelled";
       const preference = booking.Notification_Preference || 'SMS';
 
-      if (preference === 'SMS' && customer.Contact_Number) {
-        let formattedNumber = customer.Contact_Number;
-        if (formattedNumber.startsWith('0')) formattedNumber = '+63' + formattedNumber.substring(1);
+      if (preference === 'SMS' && customer?.Contact_Number) {
+        const formattedNumber = customer.Contact_Number.startsWith('0')
+          ? '+63' + customer.Contact_Number.substring(1)
+          : customer.Contact_Number;
         await sendSMS(formattedNumber, message);
-      } else if (preference === 'Email' && customer.Email) {
-        const html = `<p>${message}</p>`;
-        await sendEmail(customer.Email, subject, html);
-      } else {
-         // Fallback
-         if (customer.Contact_Number) {
-            let formattedNumber = customer.Contact_Number;
-            if (formattedNumber.startsWith('0')) formattedNumber = '+63' + formattedNumber.substring(1);
-            await sendSMS(formattedNumber, message);
-         } else if (customer.Email) {
-            const html = `<p>${message}</p>`;
-            await sendEmail(customer.Email, subject, html);
-         }
+      } else if (preference === 'Email' && customer?.Email) {
+        await sendEmail({ to: customer.Email, subject, html: `<p>${message}</p>` });
+      } else if (customer?.Contact_Number) {
+        const formattedNumber = customer.Contact_Number.startsWith('0')
+          ? '+63' + customer.Contact_Number.substring(1)
+          : customer.Contact_Number;
+        await sendSMS(formattedNumber, message);
+      } else if (customer?.Email) {
+        await sendEmail({ to: customer.Email, subject, html: `<p>${message}</p>` });
       }
     }
 
     return NextResponse.json({ success: true, message: 'Booking cancelled successfully' });
-
   } catch (error: any) {
     console.error("Cancellation Error:", error);
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });

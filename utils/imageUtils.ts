@@ -59,3 +59,12 @@ export const convertImageToWebP = (file: File): Promise<File> => {
     reader.readAsDataURL(file);
   });
 };
+
+const OPTIMIZABLE_REMOTE_PREFIX = 'https://vsyuulkearnnymswbhfc.supabase.co/storage/v1/object/';
+
+export const isOptimizableImageSrc = (src: string | undefined | null): boolean => {
+  if (!src) return false;
+  const pathOnly = src.split('?')[0];
+  if (pathOnly.toLowerCase().endsWith('.svg')) return false;
+  return src.startsWith('/') || src.startsWith(OPTIMIZABLE_REMOTE_PREFIX);
+};

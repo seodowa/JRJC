@@ -1,19 +1,30 @@
 'use server'
 
-import { createClient } from "@/utils/supabase/client";
+import { createPublicClient } from "@/utils/supabase/public";
 import { revalidatePath } from "next/cache";
 
-const supabase = createClient();
+export const incrementReviewHelpful = async (reviewId: number): Promise<number | null> => {
+  if (!Number.isInteger(reviewId) || reviewId <= 0) {
+    return null;
+  }
 
-export const updateHelpfulCount = async (reviewID: number, newCount: number) => {
-    const { error } = await supabase
-    .from("Reviews")
-    .update( {helpful_count: newCount})
-    .eq("id", reviewID);
+  const supabase = createPublicClient();
+  const { data, error } = await supabase.rpc("increment_review_helpful", {
+    p_review_id: reviewId,
+  });
 
-    if (error) {
-        console.error("Error updating: ", error)
-    } 
+  if (error) {
+    console.error("Error incrementing helpful count:", error);
+    return null;
+  }
 
-    revalidatePath('/')
-}
+  revalidatePath("/");
+  revalidatePath("/reviews");
+
+  if (data === null || data === undefined) {
+    return null;
+  }
+
+  const parsed = typeof data === "number" ? data : Number(data);
+  return Number.isFinite(parsed) ? parsed : null;
+};

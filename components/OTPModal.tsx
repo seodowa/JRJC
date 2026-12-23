@@ -18,6 +18,8 @@ interface OtpModalProps {
     descriptionText?: string; // New prop for custom description
 }
 
+const COOLDOWN_SECONDS = 180;
+
 const OTPModal: React.FC<OtpModalProps> = ({
     isOpen,
     onClose,
@@ -32,24 +34,48 @@ const OTPModal: React.FC<OtpModalProps> = ({
     const [otp, setOtp] = useState(new Array(6).fill(""));
     const [trustDevice, setTrustDevice] = useState(false);
     const [cooldown, setCooldown] = useState(0);
+    const [cooldownEndsAt, setCooldownEndsAt] = useState<number | null>(null);
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
     useEffect(() => {
         if (isOpen) {
-            setCooldown(180); // 3 minutes
+            setCooldownEndsAt(Date.now() + COOLDOWN_SECONDS * 1000);
+            setCooldown(COOLDOWN_SECONDS);
             // Reset trustDevice checkbox state when modal opens
             if (!showTrustDeviceOption) {
                 setTrustDevice(false);
             }
+        } else {
+            setCooldownEndsAt(null);
+            setCooldown(0);
         }
     }, [isOpen, showTrustDeviceOption]);
 
     useEffect(() => {
-        if (cooldown > 0) {
-            const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
-            return () => clearTimeout(timer);
-        }
-    }, [cooldown]);
+        if (!isOpen || cooldownEndsAt === null) return;
+
+        let intervalId: ReturnType<typeof setInterval> | null = null;
+
+        const syncCooldown = () => {
+            const remaining = Math.max(0, Math.ceil((cooldownEndsAt - Date.now()) / 1000));
+            setCooldown(remaining);
+            if (remaining === 0 && intervalId !== null) {
+                clearInterval(intervalId);
+                intervalId = null;
+            }
+        };
+
+        syncCooldown();
+        intervalId = setInterval(syncCooldown, 1000);
+        document.addEventListener('visibilitychange', syncCooldown);
+
+        return () => {
+            if (intervalId !== null) {
+                clearInterval(intervalId);
+            }
+            document.removeEventListener('visibilitychange', syncCooldown);
+        };
+    }, [isOpen, cooldownEndsAt]);
 
     if (!isOpen) {
         return null;
@@ -91,7 +117,8 @@ const OTPModal: React.FC<OtpModalProps> = ({
 
     const handleResend = async () => {
         await onResend();
-        setCooldown(180);
+        setCooldownEndsAt(Date.now() + COOLDOWN_SECONDS * 1000);
+        setCooldown(COOLDOWN_SECONDS);
     };
 
     return (

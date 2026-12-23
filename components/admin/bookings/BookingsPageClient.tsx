@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { TAdminBooking } from '@/types/adminBooking';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useDebouncedCallback } from 'use-debounce';
@@ -17,21 +18,35 @@ import BookingsTableView from './BookingsTableView';
 import BookingsHeader from './BookingsHeader';
 import BookingDetailsModal from './BookingDetailsModal'; 
 import OngoingBookingModal from './OngoingBookingModal'; 
-import ExtendBookingModal from './ExtendBookingModal'; 
 import ConfirmationModal from '@/components/ConfirmationModal'; // Import ConfirmationModal
+
+const ExtendBookingModal = dynamic(() => import('./ExtendBookingModal'), { ssr: false });
 import { SpecificBookingDetails } from '@/types/adminBooking';
-import { LoadingSpinner } from '@/components/LoadingSpinner'; 
-import { useToast } from "@/components/toast/use-toast"; 
+import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { useToast } from "@/components/toast/use-toast";
+import { buttonClass } from "@/components/ui/button";
 
 type BookingsPageClientProps = {
   bookings: TAdminBooking[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  activeStatus: string;
   view: string;
   bookingStatuses: string[];
 };
 
-const BookingsPageClient = ({ bookings, view, bookingStatuses: initialStatuses }: BookingsPageClientProps) => {
+const BookingsPageClient = ({
+  bookings,
+  totalCount,
+  page,
+  pageSize,
+  activeStatus,
+  view,
+  bookingStatuses: initialStatuses,
+}: BookingsPageClientProps) => {
   const [selectedBookings, setSelectedBookings] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState('All');
+  const activeTab = view === 'history' ? 'All' : (activeStatus || 'All');
   const [bookingStatuses, setBookingStatuses] = useState<string[]>(['All']);
   const [isProcessing, setIsProcessing] = useState(false);
   
@@ -76,15 +91,10 @@ const BookingsPageClient = ({ bookings, view, bookingStatuses: initialStatuses }
     setBookingStatuses(['All', ...statuses.filter(s => s !== 'All')]);
   }, [initialStatuses, view]);
 
-  // Reset Tab on View Change
-  useEffect(() => {
-    setActiveTab('All');
-  }, [view]);
-
-  // Clear selected bookings when activeTab changes
+  // Clear selected bookings when activeTab or page changes
   useEffect(() => {
     setSelectedBookings([]);
-  }, [activeTab]);
+  }, [activeTab, view, page]);
 
   // Search Handler
   const handleSearch = useDebouncedCallback((term: string) => {
@@ -94,20 +104,35 @@ const BookingsPageClient = ({ bookings, view, bookingStatuses: initialStatuses }
     } else {
       params.delete('query');
     }
+    params.delete('page');
     replace(`${pathname}?${params.toString()}`);
   }, 300);
 
   const handleTabChange = (tab: string) => {
-    setActiveTab(tab);
+    const params = new URLSearchParams(searchParams);
+    if (tab && tab !== 'All') {
+      params.set('status', tab);
+    } else {
+      params.delete('status');
+    }
+    params.delete('page');
+    replace(`${pathname}?${params.toString()}`);
   };
 
-  // Filter Logic
-  const filteredBookings = useMemo(() => {
-    if (activeTab === 'All') {
-      return bookings;
+  const handlePageChange = (nextPage: number) => {
+    const params = new URLSearchParams(searchParams);
+    if (nextPage > 1) {
+      params.set('page', String(nextPage));
+    } else {
+      params.delete('page');
     }
-    return bookings.filter((booking) => booking.status === activeTab);
-  }, [bookings, activeTab]);
+    replace(`${pathname}?${params.toString()}`);
+  };
+
+  const filteredBookings = bookings;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const rangeStart = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+  const rangeEnd = Math.min(totalCount, page * pageSize);
 
   // Selection Logic
   const isAllSelected = useMemo(() => {
@@ -307,10 +332,14 @@ const BookingsPageClient = ({ bookings, view, bookingStatuses: initialStatuses }
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    setIsOngoingModalOpen(false); 
+    setIsOngoingModalOpen(false);
     setSelectedBookingIdForModal(null);
     setModalBookingDetails(null);
-    refresh(); 
+  };
+
+  const handleModalSuccess = () => {
+    handleCloseModal();
+    refresh();
   };
 
   // --- MODAL ACTION HANDLERS ---
@@ -360,6 +389,38 @@ const BookingsPageClient = ({ bookings, view, bookingStatuses: initialStatuses }
         />
       </div>
 
+      {totalCount > pageSize && (
+        <nav
+          aria-label="Bookings pagination"
+          className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="num text-xs text-ink-2">
+            Showing {rangeStart}–{rangeEnd} of {totalCount}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handlePageChange(page - 1)}
+              disabled={page <= 1}
+              className={buttonClass("secondary", "sm", "min-h-11 px-4 disabled:opacity-50")}
+            >
+              Previous
+            </button>
+            <span className="num px-2 text-xs text-ink-2">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => handlePageChange(page + 1)}
+              disabled={page >= totalPages}
+              className={buttonClass("secondary", "sm", "min-h-11 px-4 disabled:opacity-50")}
+            >
+              Next
+            </button>
+          </div>
+        </nav>
+      )}
+
       {/* Booking Details Modal */}
       <BookingDetailsModal
         isOpen={isModalOpen}
@@ -378,7 +439,7 @@ const BookingsPageClient = ({ bookings, view, bookingStatuses: initialStatuses }
         isOpen={isOngoingModalOpen}
         onClose={handleCloseModal}
         booking={modalBookingDetails}
-        onSuccess={handleCloseModal} 
+        onSuccess={handleModalSuccess} 
         onExtend={handleModalExtend} 
       />
 

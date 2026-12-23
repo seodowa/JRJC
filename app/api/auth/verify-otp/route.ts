@@ -24,6 +24,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid user.' }, { status: 401 });
   }
 
+  if (!user.verification_token || !user.verification_token_expires_at) {
+    return NextResponse.json({ error: 'Invalid or expired OTP' }, { status: 401 });
+  }
+
   const hashedOtp = createHash('sha256').update(otp).digest('hex');
 
   if (user.verification_token !== hashedOtp || new Date(user.verification_token_expires_at) < new Date()) {

@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { SpecificBookingDetails } from '@/types/adminBooking';
 import Image from 'next/image';
 import AsyncButton from "@/components/AsyncButton";
-import ExtendBookingModal from './ExtendBookingModal';
+
+const ExtendBookingModal = dynamic(() => import('./ExtendBookingModal'), { ssr: false });
 
 interface BookingDetailsModalProps {
   isOpen: boolean;
@@ -51,24 +53,35 @@ const BookingDetailsModal = ({
 
   // Fetch Signed URL for ID
   useEffect(() => {
-    if (booking?.valid_id_path) {
-      const fetchSignedUrl = async () => {
-        try {
-          const res = await fetch('/api/admin/bookings/signed-url', {
-            method: 'POST',
-            body: JSON.stringify({ path: booking.valid_id_path })
-          });
-          const data = await res.json();
-          if (data.signedUrl) setValidIdUrl(data.signedUrl);
-        } catch (e) {
+    if (!isOpen || !booking?.valid_id_path) {
+      setValidIdUrl(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const fetchSignedUrl = async () => {
+      try {
+        const res = await fetch('/api/admin/bookings/signed-url', {
+          method: 'POST',
+          body: JSON.stringify({ path: booking.valid_id_path }),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!controller.signal.aborted && data.signedUrl) {
+          setValidIdUrl(data.signedUrl);
+        }
+      } catch (e) {
+        if (!controller.signal.aborted) {
           console.error("Failed to fetch ID URL", e);
         }
-      };
-      fetchSignedUrl();
-    } else {
-        setValidIdUrl(null);
-    }
-  }, [booking]);
+      }
+    };
+    fetchSignedUrl();
+
+    return () => {
+      controller.abort();
+    };
+  }, [isOpen, booking?.valid_id_path]);
 
   const handleManualClose = () => {
     if (isOpen) {
@@ -156,9 +169,9 @@ const BookingDetailsModal = ({
                       ) : (
                         <div className="space-y-1 text-sm">
                           <p className="text-gray-600"><strong>Initial Total:</strong> P{booking.Payment_Details.initial_total_payment?.toFixed(2)}</p>
-                          {booking.Payment_Details.additional_fees > 0 && <p className="text-red-600"><strong>Late Fees:</strong> P{booking.Payment_Details.additional_fees.toFixed(2)}</p>}
-                          {booking.Payment_Details.total_payment && <p className="font-medium">Final total: <span className="num text-clay">₱{booking.Payment_Details.total_payment.toFixed(2)}</span></p>}
-                          <p className="text-gray-600"><strong>Status:</strong> {booking.Payment_Details.payment_status}</p>
+                          {(booking.Payment_Details.additional_fees ?? 0) > 0 && <p className="text-red-600"><strong>Late Fees:</strong> P{(booking.Payment_Details.additional_fees ?? 0).toFixed(2)}</p>}
+                          {booking.Payment_Details.total_payment != null && <p className="font-medium">Final total: <span className="num text-clay">₱{booking.Payment_Details.total_payment.toFixed(2)}</span></p>}
+                          <p className="text-gray-600"><strong>Status:</strong> {booking.Payment_Details.payment_status ?? 'Not Paid'}</p>
                           {booking.Payment_Details.bf_reference_number && <p className="text-gray-600"><strong>Ref No:</strong> {booking.Payment_Details.bf_reference_number}</p>}
                         </div>
                       )}
@@ -169,7 +182,7 @@ const BookingDetailsModal = ({
                 {/* Customer Info */}
                 <div>
                   <h3 className="eyebrow mb-3">Customer Information</h3>
-                  <p className="text-sm text-gray-600"><strong>Name:</strong> {booking.Customer.First_Name} {booking.Customer.Last_Name} {booking.Customer.Suffix || ''}</p>
+                  <p className="text-sm text-gray-600"><strong>Name:</strong> {booking.Customer.First_Name} {booking.Customer.Last_Name || ''} {booking.Customer.Suffix || ''}</p>
                   <p className="text-sm text-gray-600"><strong>Email:</strong> {booking.Customer.Email || 'N/A'}</p>
                   <p className="text-sm text-gray-600"><strong>Contact:</strong> {booking.Customer.Contact_Number || 'N/A'}</p>
                 </div>

@@ -1,18 +1,5 @@
 import { NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
-
-// Initialize Transporter
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT),
-  secure: process.env.SMTP_SECURE === 'true',
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-  logger: false,
-  debug: false,
-});
+import { sendEmail } from '@/lib/nodemailer(smtp)/email';
 
 export async function POST(request: Request) {
   try {
@@ -26,13 +13,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Send Mail
-    await transporter.sendMail({
-      from: process.env.EMAIL_FROM, // Sender address from env
-      to: to,
-      subject: subject,
-      html: html,
-    });
+    await sendEmail({ to, subject, html });
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

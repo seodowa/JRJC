@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, useRef } from 'react';
 import { DashboardCarData } from "@/types";
+import { CAR_STATUS_AVAILABLE_ID, CAR_STATUS_TRAVELING_ID } from "@/lib/carStatus";
 import Badge from "@/components/ui/Badge";
 import { buttonClass } from "@/components/ui/button";
 import AsyncButton from "@/components/AsyncButton";
@@ -14,8 +14,8 @@ interface CarsProps {
 }
 
 const Cars: React.FC<CarsProps> = ({ cars }) => {
-  const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const hasLoadedDropdowns = useRef(false);
   const [dropdownData, setDropdownData] = useState({
     brands: [] as string[],
     transmissionTypes: [] as string[],
@@ -24,21 +24,27 @@ const Cars: React.FC<CarsProps> = ({ cars }) => {
   });
 
   useEffect(() => {
+    if (!isModalOpen || hasLoadedDropdowns.current) return;
+    hasLoadedDropdowns.current = true;
     const loadDropdownData = async () => {
-      const [brands, transmissionTypes, fuelTypes, locations] = await Promise.all([
-        fetchManufacturers(),
-        fetchTransmissionTypes(),
-        fetchFuelTypes(),
-        fetchLocations(),
-      ]);
-      setDropdownData({ brands, transmissionTypes, fuelTypes, locations });
+      try {
+        const [brands, transmissionTypes, fuelTypes, locations] = await Promise.all([
+          fetchManufacturers(),
+          fetchTransmissionTypes(),
+          fetchFuelTypes(),
+          fetchLocations(),
+        ]);
+        setDropdownData({ brands, transmissionTypes, fuelTypes, locations });
+      } catch (err) {
+        hasLoadedDropdowns.current = false;
+        console.error("Failed to load car dropdown data:", err);
+      }
     };
     loadDropdownData();
-  }, []);
+  }, [isModalOpen]);
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    router.refresh();
   };
 
   return (
@@ -58,8 +64,8 @@ const Cars: React.FC<CarsProps> = ({ cars }) => {
         </div>
         <ul className="flex-grow">
           {cars.map((car) => {
-            const isAvailable = car.status_id === 1; // 1 for Parked
-            const isTraveling = car.status_id === 2; // 2 for Traveling
+            const isAvailable = car.status_id === CAR_STATUS_AVAILABLE_ID; // 1 for Parked
+            const isTraveling = car.status_id === CAR_STATUS_TRAVELING_ID; // 2 for Traveling
             const statusLabel = isAvailable ? 'Available' : isTraveling ? 'On trip' : 'Unavailable';
 
             return (

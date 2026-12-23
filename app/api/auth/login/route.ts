@@ -1,6 +1,5 @@
 
 import { NextResponse } from 'next/server';
-import { createClient } from '@/utils/supabase/server';
 import { sendOtpEmail } from '@/lib/nodemailer(smtp)/email';
 import { supabaseAdmin } from '@/utils/supabase/admin';
 import { createHash } from 'crypto';
@@ -10,9 +9,8 @@ import bcrypt from 'bcryptjs';
 
 export async function POST(req: Request) {
   const { username, password } = await req.json();
-  const supabase = await createClient();
 
-  const { data: user, error } = await supabase
+  const { data: user, error } = await supabaseAdmin
     .from('Accounts')
     .select('"ID", "Username", "Password", "Email"')
     .eq('"Username"', username)

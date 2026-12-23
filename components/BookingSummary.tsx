@@ -1,4 +1,6 @@
+import Image from "next/image";
 import { Car } from "@/types";
+import { isOptimizableImageSrc } from "@/utils/imageUtils";
 
 interface BookingSummaryProps {
   car: Car | null;
@@ -21,7 +23,18 @@ export default function BookingSummary({ car, area, pickup, dropoff, duration, r
 
   return (
     <aside className="flex flex-col overflow-hidden rounded-md border border-line bg-surface lg:sticky lg:top-24">
-      {car?.image && <img src={car.image} alt={`${car.brand} ${car.model}`} className="h-48 w-full object-cover" />}
+      {car?.image && (
+        <div className="relative h-48 w-full">
+          <Image
+            src={car.image}
+            alt={`${car.brand} ${car.model}`}
+            fill
+            sizes="(max-width: 1024px) 100vw, 380px"
+            unoptimized={!isOptimizableImageSrc(car.image)}
+            className="object-cover"
+          />
+        </div>
+      )}
       <div className="flex flex-col gap-5 p-6">
         <div className="flex flex-col gap-1">
           <span className="eyebrow">Your booking</span>

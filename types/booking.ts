@@ -22,12 +22,12 @@ export interface Booking {
 
 export interface PaymentDetails {
   Payment_ID: number;
-  booking_fee: number;
-  initial_total_payment: number;
-  additional_fees: number;
+  booking_fee: number | null;
+  initial_total_payment: number | null;
+  additional_fees: number | null;
   total_payment: number | null;
-  payment_status: string;
-  bf_reference_number: string; // New field
+  payment_status: string | null;
+  bf_reference_number: string | null;
 }
 
 export interface BookingData {

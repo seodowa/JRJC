@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/utils/supabase/admin';
 import { verifyAdmin, unauthorizedResponse } from '@/lib/auth';
+import { isCarAvailable } from '@/lib/carStatus';
 
 interface PriceItem {
     Location: string;
@@ -127,12 +128,12 @@ export async function GET(req: Request) {
         year: car.Year_Model,
         transmission: car.Transmission_Types?.Name || "Unknown",
         fuelType: car.Fuel_Types?.Fuel || "Unknown",
-        image: car.image,
+        image: car.image ?? undefined,
         price: carPricing,
         seats: car.Number_Of_Seats,
-        available: car.Available || true,
-        color: car.color_code,
-        status: car.Car_Status ? { id: car.Car_Status.id, status: car.Car_Status.status } : null
+        available: isCarAvailable(car.status_id, car.Car_Status),
+        color: car.color_code ?? undefined,
+        status: car.Car_Status ? { id: car.Car_Status.id, status: car.Car_Status.status } : undefined
       };
     }) || [];
 
@@ -244,7 +245,7 @@ export async function PUT(req: Request) {
     } else { // Create new car
       const { data, error } = await supabaseAdmin
         .from('Car_Models')
-        .insert(carModelPayload)
+        .insert({ ...carModelPayload, is_deleted: false })
         .select('Model_ID')
         .single();
       if (error || !data) throw new Error(`Failed to create car model: ${error?.message}`);

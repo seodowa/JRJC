@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { supabaseAdmin } from '@/utils/supabase/admin';
 import { verifyOwner, forbiddenResponse, unauthorizedResponse } from "@/lib/auth";
+import { CMS_CACHE_TAG } from '@/lib/supabase/queries/cms';
 
 export async function POST(req: Request) {
     // 1. Strict Owner Verification
@@ -39,6 +41,9 @@ export async function POST(req: Request) {
             console.error("CMS Update Error:", error);
             return NextResponse.json({ error: error.message }, { status: 500 });
         }
+
+        revalidateTag(CMS_CACHE_TAG, { expire: 0 });
+        revalidatePath('/', 'layout');
 
         return NextResponse.json({ success: true, data });
 

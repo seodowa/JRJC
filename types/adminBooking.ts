@@ -17,7 +17,7 @@ export type TAdminBooking = {
 
 export type SpecificBookingDetails = {
   Booking_ID: string;
-  Model_ID: number;
+  Model_ID: number | null;
   Booking_Start_Date_Time: string;
   Booking_End_Date_Time: string;
   Duration: number;
@@ -25,7 +25,7 @@ export type SpecificBookingDetails = {
   date_created: string;
   Customer: {
     First_Name: string;
-    Last_Name: string;
+    Last_Name: string | null;
     Suffix: string | null;
     Email: string | null;
     Contact_Number: string | null;
@@ -35,7 +35,7 @@ export type SpecificBookingDetails = {
     Year_Model: number;
     image: string | null;
     Number_Of_Seats?: number; // Added for car class determination
-    Car_Class_FK?: number; // Added for direct access to car class ID
+    Car_Class_FK?: number | null; // Added for direct access to car class ID
     Manufacturer: {
       Manufacturer_Name: string;
     };

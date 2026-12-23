@@ -3,8 +3,8 @@
 export interface CarPricing {
     Car_ID: number,
     Location: string,
-    Price_12_Hours: number,
-    Price_24_Hours: number
+    Price_12_Hours: number | null,
+    Price_24_Hours: number | null
 }
 
 export interface CarStatus {
@@ -38,13 +38,13 @@ export interface DashboardCarData {
     Model_ID: number;
     Model_Name: string;
     Year_Model: number;
-    color_code: string;
-    status_id: number;
+    color_code: string | null;
+    status_id: number | null;
     Transmission_Type: string;
     Manufacturer_Name: string;
     bookingDetails: {
         Customer_Full_Name: string;
-        Duration: number;
-        Location: string;
+        Duration: number | null;
+        Location: string | null;
     } | null;
 }

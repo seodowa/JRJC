@@ -1,6 +1,9 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import { useCMS } from "@/app/(client)/context/CMSContext";
+import { isOptimizableImageSrc } from "@/utils/imageUtils";
 import { buttonClass } from "../ui/button";
 
 const STEPS = ["Pick a car", "Choose dates", "Pay via GCash"];
@@ -22,8 +25,8 @@ export default function HeroSection() {
           Pick a car, choose your dates, and pay through GCash. We confirm by text and email.
         </p>
         <div className="flex flex-wrap gap-3">
-          <a href="/book" className={buttonClass("primary", "lg")}>Book a car</a>
-          <a href="/tracker" className={buttonClass("secondary", "lg")}>Track a booking</a>
+          <Link href="/book" className={buttonClass("primary", "lg")}>Book a car</Link>
+          <Link href="/tracker" className={buttonClass("secondary", "lg")}>Track a booking</Link>
         </div>
         <ol className="mt-2 grid grid-cols-3 gap-4 border-t border-line pt-5">
           {STEPS.map((step, i) => (
@@ -35,11 +38,17 @@ export default function HeroSection() {
         </ol>
       </div>
       <figure className="flex flex-col gap-3 md:col-span-6 lg:col-span-6 lg:col-start-7">
-        <img
-          src={mainImage}
-          alt="JRJC rental cars"
-          className="aspect-[4/3] w-full rounded-sm object-cover md:aspect-auto md:h-[560px]"
-        />
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-sm md:aspect-auto md:h-[560px]">
+          <Image
+            src={mainImage}
+            alt="JRJC rental cars"
+            fill
+            priority
+            sizes="(max-width: 768px) 100vw, 50vw"
+            unoptimized={!isOptimizableImageSrc(mainImage)}
+            className="object-cover"
+          />
+        </div>
         <figcaption className="num flex justify-between text-xs text-ink-2">
           <span>Fig. 01 — The fleet</span>
           <span>Bukidnon, Philippines</span>

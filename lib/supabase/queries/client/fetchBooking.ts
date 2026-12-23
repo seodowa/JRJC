@@ -1,17 +1,16 @@
 import { createClient } from "@/utils/supabase/client";
-import { BookingStatus, Booking } from "@/types";
+import { BookingStatus } from "@/types";
 
 const supabase = createClient();
 
-// --- UPDATED FUNCTION ---
 export const fetchBookedDates = async (carModelId: number) => {
   const { data, error } = await supabase
-    .from('Booking_Details')
-    // 👇 ADDED Booking_ID here
+    .from('booking_availability')
     .select('Booking_ID, Booking_Start_Date_Time, Booking_End_Date_Time')
     .eq('Model_ID', carModelId)
     // 1 = Pending, 2 = Confirmed, 3 = Ongoing
-    .in('Booking_Status_ID', [1, 2, 3]); 
+    .in('Booking_Status_ID', [1, 2, 3])
+    .gte('Booking_End_Date_Time', new Date().toISOString());
 
   if (error) {
     console.error('Error fetching booked dates:', error);
@@ -20,47 +19,30 @@ export const fetchBookedDates = async (carModelId: number) => {
   return data || [];
 };
 
-// ... (Rest of your file remains the same)
-export const fetchBookingStatus = async (uuid: string) => {
+export const fetchBookingStatus = async (uuid: string): Promise<BookingStatus | null> => {
+  const trimmed = uuid.trim();
+  if (!trimmed) {
+    return null;
+  }
+
   try {
-    const { data, error } = await supabase
-      .from("Booking_Details")
-      .select(`
-        Customer (
-          First_Name,
-          Last_Name
-        ),
-        Car_Models (
-          Manufacturer (
-            Manufacturer_Name
-          ),
-          Model_Name
-        ),
-        Booking_Status (
-          Name
-        )
-      `)
-      .eq("Booking_ID", uuid)
-      .single();
+    const response = await fetch(
+      `/api/bookings/status?id=${encodeURIComponent(trimmed)}`,
+      { cache: 'no-store' }
+    );
 
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    if (!data) {
+    if (response.status === 400 || response.status === 404) {
       return null;
     }
 
-    const transformedData: BookingStatus = {
-      customerFirstName: (data.Customer as any).First_Name,
-      customerLastName: (data.Customer as any).Last_Name,
-      carManufacturer: (data.Car_Models as any).Manufacturer.Manufacturer_Name,
-      carModelName: (data.Car_Models as any).Model_Name,
-      bookingStatus: (data.Booking_Status as any).Name
-    };
+    if (!response.ok) {
+      throw new Error(`Failed to fetch booking status (${response.status})`);
+    }
 
-    return transformedData;
-  } catch(error) {
+    const data = await response.json();
+    return data as BookingStatus;
+  } catch (error) {
     console.error("Error fetching booking status:", error);
+    return null;
   }
-}
+};

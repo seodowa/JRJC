@@ -6,32 +6,36 @@ import { RealtimeBookingsRefresher } from '@/components/admin/bookings/RealtimeB
 
 export const dynamic = 'force-dynamic';
 
+const PAGE_SIZE = 25;
+
 const ManageBookingsPage = async ({
   searchParams,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) => {
   const resolvedSearchParams = await searchParams;
-  const view = resolvedSearchParams?.view || 'default';
-  const query = (resolvedSearchParams?.query as string) || '';
+  const view = typeof resolvedSearchParams?.view === 'string' ? resolvedSearchParams.view : 'default';
+  const query = typeof resolvedSearchParams?.query === 'string' ? resolvedSearchParams.query : '';
+  const status = typeof resolvedSearchParams?.status === 'string' ? resolvedSearchParams.status : 'All';
+  const rawPage = typeof resolvedSearchParams?.page === 'string' ? Number(resolvedSearchParams.page) : 1;
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
 
-  const allBookings = await fetchAdminBookings(query);
-  
-  const bookings = view === 'history'
-    ? allBookings.filter(booking => booking.status === 'Completed')
-    : allBookings.filter(booking => booking.status !== 'Completed');
-
-  const bookingStatuses = await fetchBookingStatuses();
-
-  
+  const [bookingsResult, bookingStatuses] = await Promise.all([
+    fetchAdminBookings({ query, view, status, page, pageSize: PAGE_SIZE }),
+    fetchBookingStatuses(),
+  ]);
 
   return (
     <Suspense fallback={<div className="flex justify-center items-center h-full w-full"><LoadingSpinner /></div>}>
       <RealtimeBookingsRefresher />
-      <BookingsPageClient 
-        bookings={bookings} 
-        view={view as string}
-        bookingStatuses={bookingStatuses} 
+      <BookingsPageClient
+        bookings={bookingsResult.bookings}
+        totalCount={bookingsResult.totalCount}
+        page={bookingsResult.page}
+        pageSize={bookingsResult.pageSize}
+        activeStatus={status}
+        view={view}
+        bookingStatuses={bookingStatuses}
       />
     </Suspense>
   );

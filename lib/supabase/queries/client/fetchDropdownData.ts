@@ -50,7 +50,9 @@ export const fetchLocations = async () => {
             .from("Location")
             .select("location_name");
         if (error) throw new Error(error.message);
-        return data.map(item => item.location_name);
+        return data
+            .map(item => item.location_name)
+            .filter((name): name is string => Boolean(name));
     } catch (error) {
         console.error("Error fetching locations:", error);
         return [];

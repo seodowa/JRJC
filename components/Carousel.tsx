@@ -1,118 +1,210 @@
-"use client"
+"use client";
 
-import { useState, ReactNode } from "react"
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import React from "react";
+import React, { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 interface CarouselProps {
-  children: React.ReactNode;
-  itemsPerView?: number;
-  height: number;
+  children: ReactNode;
+  label?: string;
+  itemLabel?: string;
 }
 
-export default function Carousel({ children, itemsPerView = 1, height = 400 }: CarouselProps) {
-    const items = React.Children.toArray(children);
-    const [currentIndex, setCurrentIndex] = useState(0);
-    const maxIndex = Math.max(0, items.length - itemsPerView);
+export default function Carousel({
+  children,
+  label = "Carousel",
+  itemLabel = "slide",
+}: CarouselProps) {
+  const items = React.Children.toArray(children);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
 
-    const nextSlide = () => {
-        setCurrentIndex(prev => (prev >= maxIndex ? 0 : prev + 1))
+  const count = items.length;
+  const safeActiveIndex = count > 0 ? Math.min(activeIndex, count - 1) : 0;
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || count === 0) return;
+
+    slideRefs.current.length = count;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const intersecting = entries.filter((entry) => entry.isIntersecting);
+        if (intersecting.length === 0) return;
+
+        const trackRect = track.getBoundingClientRect();
+        const trackCenter = trackRect.left + trackRect.width / 2;
+
+        let bestIndex: number | null = null;
+        let bestDistance = Number.POSITIVE_INFINITY;
+
+        for (const entry of intersecting) {
+          const rawIndex = (entry.target as HTMLElement).dataset.slideIndex;
+          const idx = rawIndex !== undefined ? Number(rawIndex) : Number.NaN;
+          if (!Number.isInteger(idx)) continue;
+
+          const rect = entry.boundingClientRect;
+          const center = rect.left + rect.width / 2;
+          const distance = Math.abs(center - trackCenter);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            bestIndex = idx;
+          }
+        }
+
+        if (bestIndex !== null) {
+          setActiveIndex((prev) => (prev === bestIndex ? prev : bestIndex));
+        }
+      },
+      {
+        root: track,
+        rootMargin: "0px -49% 0px -49%",
+        threshold: 0,
+      }
+    );
+
+    for (let i = 0; i < count; i++) {
+      const slide = slideRefs.current[i];
+      if (slide) observer.observe(slide);
     }
 
-    const prevSlide = () => {
-        setCurrentIndex(prev => (prev <= 0 ? maxIndex : prev - 1))
+    return () => {
+      observer.disconnect();
+    };
+  }, [count]);
+
+  const goToSlide = useCallback(
+    (targetIndex: number, options?: { instant?: boolean }) => {
+      if (count === 0) return;
+      const wrappedIndex = ((targetIndex % count) + count) % count;
+      const track = trackRef.current;
+      const slide = slideRefs.current[wrappedIndex];
+      const prefersReducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+      const useInstant = Boolean(options?.instant) || prefersReducedMotion;
+
+      if (track && slide) {
+        const trackRect = track.getBoundingClientRect();
+        const slideRect = slide.getBoundingClientRect();
+        const delta =
+          slideRect.left + slideRect.width / 2 - (trackRect.left + trackRect.width / 2);
+
+        track.scrollTo({
+          left: track.scrollLeft + delta,
+          behavior: useInstant ? "instant" : "smooth",
+        });
+      }
+
+      setActiveIndex(wrappedIndex);
+    },
+    [count]
+  );
+
+  const prevSlide = useCallback(() => {
+    const isWrap = count > 2 && safeActiveIndex === 0;
+    goToSlide(safeActiveIndex - 1, { instant: isWrap });
+  }, [count, goToSlide, safeActiveIndex]);
+
+  const nextSlide = useCallback(() => {
+    const isWrap = count > 2 && safeActiveIndex === count - 1;
+    goToSlide(safeActiveIndex + 1, { instant: isWrap });
+  }, [count, goToSlide, safeActiveIndex]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || count <= 1) return;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      prevSlide();
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      nextSlide();
     }
+  };
 
-    const goToSlide = (index: number) => {
-        setCurrentIndex(Math.min(index, maxIndex))
-    }
+  if (count === 0) return null;
 
-    return (
-      <div className="w-full sm:px-21 lg:px-42 xl:px-84 overflow-hidden">
-        <div className="relative flex items-center justify-center" style={ {height: height} }>
-          {(
-            <>
-              <button
-                onClick={prevSlide}
-                aria-label="Previous"
-                className="absolute left-0 z-40 flex h-11 w-11 items-center justify-center rounded-md border border-ink bg-paper transition-colors hover:bg-ink hover:text-paper"
-              >
-                <ChevronLeft size={20} strokeWidth={1.75} />
-              </button>
-              <button
-                onClick={nextSlide}
-                aria-label="Next"
-                className="absolute right-0 z-40 flex h-11 w-11 items-center justify-center rounded-md border border-ink bg-paper transition-colors hover:bg-ink hover:text-paper"
-              >
-                <ChevronRight size={20} strokeWidth={1.75} />
-              </button>
-            </>
-          )}
-
-          <div className="relative w-full h-full flex items-center justify-center">
-            {items.map((item, index) => {
-              const offset = index - currentIndex
-              const isCenter = offset === 0
-              const isLeft = offset === -1 || (offset === items.length - 1 && currentIndex === 0)
-              const isRight = offset === 1 || (offset === -(items.length - 1) && currentIndex === items.length - 1)
-              const isVisible = isCenter || isLeft || isRight
-
-              let transformStyle = ''
-              let zIndex = 0
-              let opacity = 0
-              let scale = 0.7
-
-              if (isCenter) {
-                transformStyle = 'translateX(0)'
-                zIndex = 30
-                opacity = 1
-                scale = 1
-              } else if (isLeft) {
-                transformStyle = 'translateX(-100%)'
-                zIndex = 10
-                opacity = 0.5
-                scale = 0.8
-              } else if (isRight) {
-                transformStyle = 'translateX(100%)'
-                zIndex = 10
-                opacity = 0.5
-                scale = 0.8
-              }
-
-              return (
-                <div
-                  key={index}
-                  className="absolute transition-all duration-500 ease-out mb-8"
-                  style={{
-                    transform: `${transformStyle} scale(${scale})`,
-                    zIndex,
-                    opacity: isVisible ? opacity : 0,
-                    
-                    pointerEvents: isVisible ? 'auto' : 'none'
-                  }}
-                >
-                  {item}
-                </div>
-              )
-            })}
+  return (
+    <div
+      className="w-full"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label={label}
+    >
+      <div
+        ref={trackRef}
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+        className="scrollbar-none motion-safe:scroll-smooth relative flex w-full snap-x snap-mandatory items-stretch gap-3 overflow-x-auto py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest sm:gap-5 lg:gap-6"
+      >
+        {items.map((item, index) => (
+          <div
+            key={index}
+            data-slide-index={index}
+            ref={(el) => {
+              slideRefs.current[index] = el;
+            }}
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`${index + 1} of ${count}`}
+            className={`flex w-[min(84%,440px)] shrink-0 snap-center snap-always transition-opacity duration-200 first:ms-[max(8%,calc((100%-440px)/2))] last:me-[max(8%,calc((100%-440px)/2))] md:w-[520px] md:first:ms-[max(0px,calc((100%-520px)/2))] md:last:me-[max(0px,calc((100%-520px)/2))] lg:w-[560px] lg:first:ms-[max(0px,calc((100%-560px)/2))] lg:last:me-[max(0px,calc((100%-560px)/2))] ${
+              index === safeActiveIndex ? "opacity-100" : "opacity-65 hover:opacity-85"
+            }`}
+          >
+            {item}
           </div>
+        ))}
+      </div>
 
-          {(
-            <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex space-x-2">
-              {items.map((_, index) => (
-                <button
-                  key={index}
-                  onClick={() => goToSlide(index)}
-                  aria-label={`Go to slide ${index + 1}`}
-                  className={`h-0.5 transition-all ${
-                    index === currentIndex ? 'w-10 bg-ink' : 'w-6 bg-line-strong'
+      {count > 1 && (
+        <div className="mt-4 flex flex-col items-center gap-2 px-4 sm:mt-6">
+          <div className="flex flex-wrap items-center justify-center">
+            {items.map((_, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => goToSlide(index)}
+                aria-label={`Go to ${itemLabel} ${index + 1}`}
+                aria-current={index === safeActiveIndex ? "true" : undefined}
+                className="inline-flex h-11 min-w-11 items-center justify-center rounded-md transition-colors hover:bg-ink/5"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 rounded-full transition-all duration-200 ${
+                    index === safeActiveIndex ? "w-6 bg-ink" : "w-2 bg-line-strong"
                   }`}
                 />
-              ))}
-            </div>
-          )}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={prevSlide}
+              aria-label={`Previous ${itemLabel}`}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-line-strong bg-surface text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper"
+            >
+              <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" focusable="false" />
+            </button>
+            <span
+              className="num min-w-[4.5rem] text-center text-xs text-ink-2"
+              aria-live="polite"
+            >
+              {safeActiveIndex + 1} / {count}
+            </span>
+            <button
+              type="button"
+              onClick={nextSlide}
+              aria-label={`Next ${itemLabel}`}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-line-strong bg-surface text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper"
+            >
+              <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" focusable="false" />
+            </button>
+          </div>
         </div>
-      </div>
-    )
+      )}
+    </div>
+  );
 }
-  
