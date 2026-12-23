@@ -12,153 +12,146 @@ import { LoadingSpinner } from "../LoadingSpinner";
 import { updateHelpfulCount } from "@/lib/supabase/mutations/updateReview";
 
 export default function ReviewsSection() {
-  const CAROUSEL_HEIGHT = 25 * 16; // rem * 16 = px
   const [reviews, setReviews] = useState<Review[]>(TOP_FIVE_REVIEWS);
-  const [isFullReviewModalOpen, setisFullReviewModalOpen] = useState(false);
+  const [isFullReviewModalOpen, setIsFullReviewModalOpen] = useState(false);
   const [selectedReviewId, setSelectedReviewId] = useState<number | null>(null);
   const [hasMounted, setHasMounted] = useState(false);
   const [helpfulMap, setHelpfulMap] = useState<Record<number, boolean>>({});
 
   const handleToggleHelpful = (clickedId: number) => {
-    const id = clickedId; 
-    const currentCount = reviews.filter(review => review.id === id)[0].helpfulCount
+    const target = reviews.find((review) => review.id === clickedId);
+    if (!target) return;
 
-    setHelpfulMap(currentMap => {
-      return {
-        ...currentMap,
-        [id]: !currentMap[id] 
-      };
-    });
+    const nextIsHelpful = !helpfulMap[clickedId];
+    const nextCount = Math.max(0, target.helpfulCount + (nextIsHelpful ? 1 : -1));
+    const nextMap = { ...helpfulMap, [clickedId]: nextIsHelpful };
 
-    if (!helpfulMap[id]) {
-      updateHelpfulCount(id, currentCount+1)
-      setReviews(reviews.map((review) => {
-        if (review.id === id) {
-          return {
-            ...review,
-            helpfulCount: currentCount+1
-          }
-        }
-        
-        return review;
-      }))
-    } else {
-      updateHelpfulCount(id, currentCount-1)
-      setReviews(reviews.map((review) => {
-        if (review.id === id) {
-          return {
-            ...review,
-            helpfulCount: currentCount-1
-          }
-        }
-        
-        return review;
-      }))
+    setHelpfulMap(nextMap);
+    setReviews((prev) =>
+      prev.map((review) =>
+        review.id === clickedId ? { ...review, helpfulCount: nextCount } : review
+      )
+    );
+
+    try {
+      localStorage.setItem("helpfulVotes", JSON.stringify(nextMap));
+    } catch (error) {
+      console.error("Failed to save helpful votes to localStorage", error);
     }
+
+    updateHelpfulCount(clickedId, nextCount);
   };
 
-  // Function to open the modal with the correct review data
   const handleCardClick = (id: number) => {
     setSelectedReviewId(id);
-    setisFullReviewModalOpen(true);
+    setIsFullReviewModalOpen(true);
   };
 
-  // Function to close the modal
   const closeFullReviewModal = () => {
-    setisFullReviewModalOpen(false);
+    setIsFullReviewModalOpen(false);
     setSelectedReviewId(null);
   };
 
-   // This hook creates the final array for your UI
-  const reviewsForDisplay = useMemo(() => {
-    // Loop over the server data
-    return reviews.map(review => {
-      return {
+  const reviewsForDisplay = useMemo(
+    () =>
+      reviews.map((review) => ({
         ...review,
-        // Create the 'isHelpful' prop on the fly
-        // by looking it up in the client state map
-        isHelpful: helpfulMap[review.id] || false
-      };
-    });
-  }, [reviews, helpfulMap]); // Dependencies
+        isHelpful: Boolean(helpfulMap[review.id]),
+      })),
+    [reviews, helpfulMap]
+  );
 
   const selectedReview = reviewsForDisplay.find(
-    review => review.id === selectedReviewId
-  )
+    (review) => review.id === selectedReviewId
+  );
 
-  // 3. This NEW effect runs *only* on the client, *after* hydration
   useEffect(() => {
-    // Set hasMounted to true immediately
-    setHasMounted(true); 
-
-    // Now, load the state from localStorage
     try {
-      const storedMap = localStorage.getItem('helpfulVotes');
+      const storedMap = localStorage.getItem("helpfulVotes");
       if (storedMap) {
-        setHelpfulMap(JSON.parse(storedMap));
+        const parsed = JSON.parse(storedMap);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          setHelpfulMap(parsed);
+        }
       }
     } catch (error) {
-      console.error('Failed to parse helpful votes', error);
+      console.error("Failed to parse helpful votes", error);
     }
-  }, []); // Empty array runs ONCE on mount
-
-
-  useEffect(() => {
-      try {
-        // Convert the object into a JSON string and save it
-        localStorage.setItem('helpfulVotes', JSON.stringify(helpfulMap));
-      } catch (error) {
-        console.error('Failed to save helpful votes to localStorage', error);
-      }
-  }, [helpfulMap, hasMounted]); // The dependency array
-
+    setHasMounted(true);
+  }, []);
 
   if (!hasMounted) {
     return (
-        <section id="reviews" className="bg-gray-200/60">
-          <div className="mx-auto flex max-w-[1440px] flex-col gap-10 px-4 py-24 sm:px-8 lg:px-16">
-            <SectionHeader index="02" label="Reviews" title="What renters say." />
-            <LoadingSpinner/>
-          </div>
-        </section>
-        )
+      <section aria-labelledby="reviews-heading" className="overflow-x-clip bg-gray-200/60 py-16 sm:py-24">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-10 px-4 sm:px-8 lg:px-16">
+          <SectionHeader
+            index="02"
+            label="Reviews"
+            title="What our renters say."
+            subtitle="Reviews from renters across Bukidnon and beyond."
+            headingId="reviews-heading"
+          />
+          <LoadingSpinner />
+        </div>
+      </section>
+    );
   }
 
   return (
-    <section id="reviews" className="bg-gray-200/60">
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-10 px-4 py-24 sm:px-8 lg:px-16">
-        <SectionHeader index="02" label="Reviews" title="What renters say.">
-          <div className="flex gap-6 text-[15px] font-medium">
-            <a href="/compose-review" className="text-forest hover:text-forest-hover">Write a review</a>
-            <a href="/reviews" className="text-forest hover:text-forest-hover">All reviews →</a>
-          </div>
-        </SectionHeader>
-        <div className="flex justify-center items-start w-full">
-          {TOP_FIVE_REVIEWS.length > 0 && (
-            <Carousel height={CAROUSEL_HEIGHT}>
+    <section aria-labelledby="reviews-heading" className="overflow-x-clip bg-gray-200/60 py-16 sm:py-24">
+      <div className="flex flex-col gap-10">
+        <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8 lg:px-16">
+          <SectionHeader
+            index="02"
+            label="Reviews"
+            title="What our renters say."
+            subtitle="Reviews from renters across Bukidnon and beyond."
+            headingId="reviews-heading"
+          >
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[15px] font-medium">
+              <a
+                href="/compose-review"
+                className="inline-flex min-h-11 items-center text-forest hover:text-forest-hover"
+              >
+                Write a review
+              </a>
+              <a
+                href="/reviews"
+                className="inline-flex min-h-11 items-center text-forest hover:text-forest-hover"
+              >
+                All reviews →
+              </a>
+            </div>
+          </SectionHeader>
+        </div>
+
+        <div className="w-full sm:mx-auto sm:max-w-[1440px] sm:px-8 lg:px-16">
+          {reviewsForDisplay.length > 0 ? (
+            <Carousel label="Customer reviews" itemLabel="review">
               {reviewsForDisplay.map((review) => (
-                <ReviewCardPreview 
-                  key={review.id} 
-                  review={review} 
-                  onCardClick={handleCardClick} 
-                  onToggleHelpful={handleToggleHelpful} 
+                <ReviewCardPreview
+                  key={review.id}
+                  review={review}
+                  onCardClick={handleCardClick}
+                  onToggleHelpful={handleToggleHelpful}
                 />
               ))}
             </Carousel>
+          ) : (
+            <p className="px-4 font-display text-2xl text-ink-2 sm:px-0">
+              No reviews yet. Be the first to leave one.
+            </p>
           )}
-          
-          {/* The Modal Component */}
-          <Modal isOpen={isFullReviewModalOpen} onClose={closeFullReviewModal}>
-            {selectedReview && (
-              <ReviewCardFull review={selectedReview} onToggleHelpful={handleToggleHelpful} />
-            )}
-          </Modal>
-
-          {TOP_FIVE_REVIEWS.length <= 0 && (
-            <p className="font-display text-2xl text-ink-2">No reviews yet. Be the first to leave one.</p>
-          )}
-
         </div>
+
+        <Modal isOpen={isFullReviewModalOpen} onClose={closeFullReviewModal}>
+          {selectedReview && (
+            <ReviewCardFull
+              review={selectedReview}
+              onToggleHelpful={handleToggleHelpful}
+            />
+          )}
+        </Modal>
       </div>
     </section>
   );
