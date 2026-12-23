@@ -1,59 +1,67 @@
 'use client';
 
 import { buttonClass } from "@/components/ui/button";
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Review, Car } from '@/types';
 import ReviewsTableView from './ReviewsTableView';
 import FilterDropdown from './FilterDropdown';
 
-const ReviewsPageClient = ({ reviews, cars }: { reviews: Review[]; cars: Car[] }) => {
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [filters, setFilters] = useState({
-    rating: '',
-    car: '',
-    date: '',
-  });
-  const [filteredReviews, setFilteredReviews] = useState<Review[]>(reviews);
+interface ReviewsPageClientProps {
+  reviews: Review[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  initialFilters: { rating: string; car: string; date: string };
+  cars: Car[];
+}
 
-  useEffect(() => {
-    setFilteredReviews(reviews);
-  }, [reviews]);
+const ReviewsPageClient = ({
+  reviews,
+  totalCount,
+  page,
+  pageSize,
+  initialFilters,
+  cars,
+}: ReviewsPageClientProps) => {
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const applyFilters = (newFilters: { rating: string; car: string; date: string }) => {
-    setFilters(newFilters);
-
-    const predicates: ((review: Review) => boolean)[] = [];
-
-    if (newFilters.rating) {
-        const rating = parseInt(newFilters.rating);
-        predicates.push(review => Number(review.rating) === rating);
-    }
-    if (newFilters.car) {
-        const carId = parseInt(newFilters.car);
-        predicates.push(review => review.car?.id === carId);
-    }
-    if (newFilters.date) {
-        const filterDate = new Date(newFilters.date);
-        // Adjust for timezone differences by comparing UTC dates
-        const filterUTCDate = new Date(filterDate.getUTCFullYear(), filterDate.getUTCMonth(), filterDate.getUTCDate());
-        predicates.push(review => {
-            const reviewDate = new Date(review.createdAt);
-            const reviewUTCDate = new Date(reviewDate.getUTCFullYear(), reviewDate.getUTCMonth(), reviewDate.getUTCDate());
-            return reviewUTCDate.getTime() === filterUTCDate.getTime();
-        });
-    }
-
-    const updatedReviews = reviews.filter(review => predicates.every(p => p(review)));
-
-    setFilteredReviews(updatedReviews);
+    const params = new URLSearchParams(searchParams);
+    if (newFilters.rating) params.set('rating', newFilters.rating);
+    else params.delete('rating');
+    if (newFilters.car) params.set('car', newFilters.car);
+    else params.delete('car');
+    if (newFilters.date) params.set('date', newFilters.date);
+    else params.delete('date');
+    params.delete('page');
+    router.replace(`${pathname}?${params.toString()}`);
     setIsDropdownOpen(false);
   };
 
   const resetFilters = () => {
-    setFilters({ rating: '', car: '', date: '' });
-    setFilteredReviews(reviews);
+    const params = new URLSearchParams(searchParams);
+    params.delete('rating');
+    params.delete('car');
+    params.delete('date');
+    params.delete('page');
+    router.replace(`${pathname}?${params.toString()}`);
     setIsDropdownOpen(false);
   };
+
+  const handlePageChange = (nextPage: number) => {
+    const params = new URLSearchParams(searchParams);
+    if (nextPage > 1) params.set('page', String(nextPage));
+    else params.delete('page');
+    router.replace(`${pathname}?${params.toString()}`);
+  };
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const rangeStart = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+  const rangeEnd = Math.min(totalCount, page * pageSize);
 
   return (
     <div className="flex h-full flex-col gap-7">
@@ -74,7 +82,7 @@ const ReviewsPageClient = ({ reviews, cars }: { reviews: Review[]; cars: Car[] }
               cars={cars}
               onApply={applyFilters}
               onReset={resetFilters}
-              initialFilters={filters}
+              initialFilters={initialFilters}
             />
           )}
         </div>
@@ -85,12 +93,44 @@ const ReviewsPageClient = ({ reviews, cars }: { reviews: Review[]; cars: Car[] }
           <div className="col-span-2">Rating</div>
           <div className="col-span-4">Details</div>
         </div>
-        {filteredReviews.length > 0 ? (
-          <ReviewsTableView reviews={filteredReviews} />
+        {reviews.length > 0 ? (
+          <ReviewsTableView reviews={reviews} />
         ) : (
           <p className="p-12 text-center text-ink-2">No reviews found.</p>
         )}
       </div>
+
+      {totalCount > pageSize && (
+        <nav
+          aria-label="Reviews pagination"
+          className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="num text-xs text-ink-2">
+            Showing {rangeStart}–{rangeEnd} of {totalCount}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handlePageChange(page - 1)}
+              disabled={page <= 1}
+              className={buttonClass("secondary", "sm", "min-h-11 px-4 disabled:opacity-50")}
+            >
+              Previous
+            </button>
+            <span className="num px-2 text-xs text-ink-2">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => handlePageChange(page + 1)}
+              disabled={page >= totalPages}
+              className={buttonClass("secondary", "sm", "min-h-11 px-4 disabled:opacity-50")}
+            >
+              Next
+            </button>
+          </div>
+        </nav>
+      )}
     </div>
   );
 };

@@ -104,3 +104,96 @@ export const fetchAllReviews = async (options?: { since?: Date }): Promise<Revie
         throw error;
     }
 };
+
+export interface AdminReviewsQuery {
+    page?: number;
+    pageSize?: number;
+    rating?: number;
+    carId?: number;
+    date?: string;
+}
+
+export interface AdminReviewsResult {
+    reviews: Review[];
+    totalCount: number;
+    page: number;
+    pageSize: number;
+}
+
+export const fetchAdminReviewsPage = async (
+    options: AdminReviewsQuery = {}
+): Promise<AdminReviewsResult> => {
+    const { page = 1, pageSize = 25, rating, carId, date } = options;
+    const safePage = Number.isFinite(page) ? Math.max(1, Math.floor(page)) : 1;
+    const safePageSize = Number.isFinite(pageSize) ? Math.min(100, Math.max(1, Math.floor(pageSize))) : 25;
+    const from = (safePage - 1) * safePageSize;
+    const to = from + safePageSize - 1;
+
+    const session = await verifyAdmin();
+    if (!session) {
+        return { reviews: [], totalCount: 0, page: safePage, pageSize: safePageSize };
+    }
+
+    try {
+        let query = supabaseAdmin
+            .from("Reviews")
+            .select("*", { count: "exact" })
+            .order("created_at", { ascending: false });
+
+        if (typeof rating === "number" && rating >= 1 && rating <= 5) {
+            query = query.eq("rating", rating);
+        }
+
+        if (typeof carId === "number" && Number.isFinite(carId)) {
+            query = query.eq("car_id", carId);
+        }
+
+        if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+            const start = new Date(`${date}T00:00:00.000Z`);
+            if (!Number.isNaN(start.getTime())) {
+                const end = new Date(start);
+                end.setUTCDate(end.getUTCDate() + 1);
+                query = query
+                    .gte("created_at", start.toISOString())
+                    .lt("created_at", end.toISOString());
+            }
+        }
+
+        const { data: reviewsData, error: reviewsError, count } = await query.range(from, to);
+
+        if (reviewsError) {
+            throw new Error(reviewsError.message);
+        }
+
+        if (!reviewsData || reviewsData.length === 0) {
+            return { reviews: [], totalCount: count ?? 0, page: safePage, pageSize: safePageSize };
+        }
+
+        const carIds = reviewsData
+            .map((review) => review.car_id)
+            .filter((id): id is number => typeof id === "number");
+
+        const carMap = await fetchCarsByIdsAdmin(carIds);
+
+        const reviews: Review[] = reviewsData.map((review) => ({
+            id: review.id,
+            userName: review.user_name,
+            rating: review.rating,
+            title: review.title,
+            comment: review.comment,
+            car: typeof review.car_id === "number" ? carMap.get(review.car_id) : undefined,
+            helpfulCount: review.helpful_count,
+            createdAt: review.created_at,
+        }));
+
+        return {
+            reviews,
+            totalCount: count ?? reviews.length,
+            page: safePage,
+            pageSize: safePageSize,
+        };
+    } catch (error) {
+        console.log("Error fetching paginated reviews: ", error);
+        throw error;
+    }
+};
