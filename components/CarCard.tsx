@@ -1,4 +1,7 @@
+import Image from "next/image";
+import Link from "next/link";
 import { Car, CarPricing } from "@/types";
+import { isOptimizableImageSrc } from "@/utils/imageUtils";
 
 interface CarCardProps {
     car: Car;
@@ -26,6 +29,7 @@ export default function CarCard({ car, carWashFee = 300, framed = false, compact
     };
 
     const prices = (car.price ?? []).slice(0, 3) as PriceRecord[];
+    const carSrc = car.image || "/images/logo-placeholder.webp";
 
     return (
         <article
@@ -35,11 +39,16 @@ export default function CarCard({ car, carWashFee = 300, framed = false, compact
                     : ""
             }`}
         >
-            <img
-                src={car.image}
-                alt={`${car.brand} ${car.model}`}
-                className={`${compact ? "aspect-[16/10]" : "aspect-[4/3]"} w-full rounded-sm bg-gray-200 object-cover`}
-            />
+            <div className={`relative ${compact ? "aspect-[16/10]" : "aspect-[4/3]"} w-full overflow-hidden rounded-sm bg-gray-200`}>
+                <Image
+                    src={carSrc}
+                    alt={`${car.brand} ${car.model}`}
+                    fill
+                    sizes={compact ? "(max-width: 640px) 50vw, 240px" : "(max-width: 640px) 85vw, (max-width: 1024px) 50vw, 33vw"}
+                    unoptimized={!isOptimizableImageSrc(carSrc)}
+                    className="object-cover"
+                />
+            </div>
             <div className="flex items-baseline justify-between gap-3">
                 <h3
                     className={`min-w-0 font-display tracking-tight ${
@@ -87,12 +96,12 @@ export default function CarCard({ car, carWashFee = 300, framed = false, compact
             >
                 <span className="text-xs text-ink-2">+₱{carWashFee} car wash fee</span>
                 {!compact && (
-                    <a
+                    <Link
                         href="/book"
                         className="inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-forest hover:text-forest-hover"
                     >
                         Book this car <span aria-hidden="true">→</span>
-                    </a>
+                    </Link>
                 )}
             </div>
         </article>

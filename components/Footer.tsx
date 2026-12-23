@@ -1,6 +1,9 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import { useCMS } from "@/app/(client)/context/CMSContext";
+import { isOptimizableImageSrc } from "@/utils/imageUtils";
 
 export default function Footer() {
     const { getText, getImage } = useCMS();
@@ -19,14 +22,22 @@ export default function Footer() {
                 <div className="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-6">
                     <div className="flex flex-col gap-6 md:col-span-6">
                         <span className="font-display text-[5.5rem] leading-[0.85] font-medium tracking-[-0.05em] lg:text-[8.5rem]">JRJC</span>
-                        <img src={textImage} alt="JRJC Rent a Car" className="h-16 w-auto self-start object-contain" />
+                        <Image
+                            src={textImage}
+                            alt="JRJC Rent a Car"
+                            width={200}
+                            height={64}
+                            sizes="200px"
+                            unoptimized={!isOptimizableImageSrc(textImage)}
+                            className="h-16 w-auto self-start object-contain"
+                        />
                     </div>
                     <nav className="flex flex-col gap-2.5 text-[15px] md:col-span-2" aria-label="Footer">
                         <span className={heading}>Site</span>
-                        <a href="/#cars" className="hover:text-gray-300">Fleet</a>
-                        <a href="/book" className="hover:text-gray-300">Book a car</a>
-                        <a href="/tracker" className="hover:text-gray-300">Track a booking</a>
-                        <a href="/reviews" className="hover:text-gray-300">Reviews</a>
+                        <Link href="/#cars" className="hover:text-gray-300">Fleet</Link>
+                        <Link href="/book" className="hover:text-gray-300">Book a car</Link>
+                        <Link href="/tracker" className="hover:text-gray-300">Track a booking</Link>
+                        <Link href="/reviews" className="hover:text-gray-300">Reviews</Link>
                     </nav>
                     <div className="flex flex-col gap-2.5 text-[15px] md:col-span-4">
                         <span className={heading}>Contact</span>

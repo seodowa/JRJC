@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { ArrowLeft, ArrowRight, ChevronDown, X } from "lucide-react";
 import { Car } from "@/types";
+import { isOptimizableImageSrc } from "@/utils/imageUtils";
 import CarCard from "./CarCard";
 
 interface SelectCarProps {
@@ -181,11 +183,16 @@ export default function SelectCar({
               <h4 className="mb-2 text-xs font-medium text-ink-2">Currently selected</h4>
               <div className="flex items-center gap-3">
                 {selectedCarData.image && (
-                  <img
-                    src={selectedCarData.image}
-                    alt={`${selectedCarData.brand} ${selectedCarData.model}`}
-                    className="h-12 w-16 shrink-0 rounded-sm object-cover"
-                  />
+                  <div className="relative h-12 w-16 shrink-0 overflow-hidden rounded-sm">
+                    <Image
+                      src={selectedCarData.image}
+                      alt={`${selectedCarData.brand} ${selectedCarData.model}`}
+                      fill
+                      sizes="64px"
+                      unoptimized={!isOptimizableImageSrc(selectedCarData.image)}
+                      className="object-cover"
+                    />
+                  </div>
                 )}
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-ink">{`${selectedCarData.brand} ${selectedCarData.model} ${selectedCarData.year}`}</p>

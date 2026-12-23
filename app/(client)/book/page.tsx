@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import InputField from "@/components/InputField";
+import { isOptimizableImageSrc } from "@/utils/imageUtils";
 import SelectCar from "@/components/SelectCar";
 import { useCarPricing } from "@/hooks/useCarPricing";
 import { useRentalCalculation } from "@/hooks/useRentalCalculation";
@@ -550,7 +552,15 @@ const BookingPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex justify-center">
-                    <img src={qrCodeUrl} alt="QR Code" className="h-56 w-56 rounded-md border border-ink bg-white p-3" />
+                    <Image
+                      src={qrCodeUrl}
+                      alt="GCash payment QR code"
+                      width={224}
+                      height={224}
+                      sizes="224px"
+                      unoptimized={!isOptimizableImageSrc(qrCodeUrl)}
+                      className="h-56 w-56 rounded-md border border-ink bg-white object-contain p-3"
+                    />
                   </div>
                 </div>
               </div>

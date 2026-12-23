@@ -1,8 +1,11 @@
 "use client"
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { useCMS } from "@/app/(client)/context/CMSContext";
+import { isOptimizableImageSrc } from "@/utils/imageUtils";
 import { buttonClass } from "./ui/button";
 
 const NAVIGATION_LINKS = [
@@ -35,25 +38,33 @@ export default function NavigationBar() {
         <>
             <header className="sticky top-0 z-50 w-full border-b border-line bg-paper/95 backdrop-blur-sm">
                 <nav aria-label="Main" className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 sm:px-8 lg:px-16">
-                    <a href="/" className="flex items-center gap-3 text-ink">
-                        <img src={navLogoUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
+                    <Link href="/" className="flex items-center gap-3 text-ink">
+                        <Image
+                            src={navLogoUrl}
+                            alt=""
+                            width={36}
+                            height={36}
+                            sizes="36px"
+                            unoptimized={!isOptimizableImageSrc(navLogoUrl)}
+                            className="h-9 w-9 rounded-full object-cover"
+                        />
                         <span className="font-display text-2xl font-semibold tracking-tight">JRJC</span>
                         <span className="hidden text-[13px] tracking-wide text-ink-2 sm:inline">Rent-a-Car · Bukidnon</span>
-                    </a>
+                    </Link>
 
                     <div className="hidden md:flex md:items-center md:gap-9">
                         {NAVIGATION_LINKS.map(({ name, href }) => (
-                            <a
+                            <Link
                                 key={name}
                                 href={href}
                                 className="font-sans text-[15px] text-ink hover:text-forest"
                             >
                                 {name}
-                            </a>
+                            </Link>
                         ))}
-                        <a href="/book" className={buttonClass("primary", "md")}>
+                        <Link href="/book" className={buttonClass("primary", "md")}>
                             Book a car <span aria-hidden="true">→</span>
-                        </a>
+                        </Link>
                     </div>
 
                     <button
@@ -93,22 +104,22 @@ export default function NavigationBar() {
                         </button>
                         <nav aria-label="Mobile navigation" className="flex flex-col">
                             {NAVIGATION_LINKS.map(({ name, href }) => (
-                                <a
+                                <Link
                                     key={name}
                                     href={href}
                                     onClick={() => setMenuOpen(false)}
                                     className="border-b border-line py-4 font-display text-3xl text-ink hover:text-forest"
                                 >
                                     {name}
-                                </a>
+                                </Link>
                             ))}
-                            <a
+                            <Link
                                 href="/book"
                                 onClick={() => setMenuOpen(false)}
                                 className={buttonClass("primary", "md", "mt-8")}
                             >
                                 Book a car <span aria-hidden="true">→</span>
-                            </a>
+                            </Link>
                         </nav>
                     </div>
                 </>

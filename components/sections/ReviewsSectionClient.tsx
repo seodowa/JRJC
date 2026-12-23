@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Carousel from "../Carousel";
 import Modal from "../Modal";
 import { useEffect, useMemo, useState } from "react";
@@ -92,18 +93,18 @@ export default function ReviewsSectionClient({ initialReviews }: ReviewsSectionC
             headingId="reviews-heading"
           >
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[15px] font-medium">
-              <a
+              <Link
                 href="/compose-review"
                 className="inline-flex min-h-11 items-center text-forest hover:text-forest-hover"
               >
                 Write a review
-              </a>
-              <a
+              </Link>
+              <Link
                 href="/reviews"
                 className="inline-flex min-h-11 items-center text-forest hover:text-forest-hover"
               >
                 All reviews →
-              </a>
+              </Link>
             </div>
           </SectionHeader>
         </div>
