@@ -1,17 +1,15 @@
-// app/api/cron/send-reminders/route.ts
 import { NextResponse } from 'next/server';
-import { createClient } from '@/utils/supabase/client';
+import { supabaseAdmin } from '@/utils/supabase/admin';
+import { sendSMS } from '@/lib/sms';
 
 // Force dynamic to ensure it checks the time accurately every run
 export const dynamic = 'force-dynamic';
 
+const BATCH_SIZE = 5;
+const MAX_BOOKINGS_PER_RUN = 100;
+
 export async function GET() {
-  const supabase = createClient();
-
   try {
-    console.log("Starting reminder check...");
-    
-
     // 1. Calculate "Tomorrow"
     const now = new Date();
     const tomorrowStart = new Date(now);
@@ -21,8 +19,8 @@ export async function GET() {
     const tomorrowEnd = new Date(tomorrowStart);
     tomorrowEnd.setHours(23, 59, 59, 999);
 
-    // 2. Query with the CORRECT table structure
-    const { data: bookings, error } = await supabase
+    // 2. Query tomorrow's bookings
+    const { data: bookings, error } = await supabaseAdmin
       .from('Booking_Details')
       .select(`
         Booking_ID,
@@ -42,8 +40,9 @@ export async function GET() {
       `)
       .gte('Booking_Start_Date_Time', tomorrowStart.toISOString())
       .lte('Booking_Start_Date_Time', tomorrowEnd.toISOString())
-      .eq('reminder_sent', false) 
-      .neq('Booking_Status_ID', 3); // Assuming 3 is Cancelled
+      .eq('reminder_sent', false)
+      .neq('Booking_Status_ID', 3) // Assuming 3 is Cancelled
+      .limit(MAX_BOOKINGS_PER_RUN);
 
     if (error) {
       console.error("Supabase query error:", error);
@@ -54,82 +53,77 @@ export async function GET() {
       return NextResponse.json({ message: 'No bookings require reminders today.' });
     }
 
-    const results = [];
-    
+    const results: Array<{ id: string; status: string; car?: string; error?: string }> = [];
+    const sentIds: string[] = [];
 
-    // 3. Loop and Send
-    // 3. Loop and Send
-    for (const booking of bookings) {
-      // --- SAFE EXTRACTION START ---
-      // Handle Supabase returning either an Array or an Object for relations
-      const customerData = Array.isArray(booking.Customer) ? booking.Customer[0] : booking.Customer;
-      const carModelData = Array.isArray(booking.Car_Models) ? booking.Car_Models[0] : booking.Car_Models;
+    for (let i = 0; i < bookings.length; i += BATCH_SIZE) {
+      const chunk = bookings.slice(i, i + BATCH_SIZE);
+      const settled = await Promise.allSettled(
+        chunk.map(async (booking) => {
+          const customerData = Array.isArray(booking.Customer) ? booking.Customer[0] : booking.Customer;
+          const carModelData = Array.isArray(booking.Car_Models) ? booking.Car_Models[0] : booking.Car_Models;
 
-      // Skip if data is missing
-      if (!customerData || !carModelData) {
-        console.warn(`Skipping Booking ${booking.Booking_ID}: Incomplete data.`);
-        continue;
-      }
+          if (!customerData || !carModelData) {
+            return { id: booking.Booking_ID, status: 'Skipped', error: 'Incomplete data' };
+          }
 
-      // Safe access to properties
-      const customerName = customerData.First_Name;
-      const rawContactNumber = customerData.Contact_Number; // <--- This fixes your current error
-      
-      // Handle nested Manufacturer
-      const manufacturerData = Array.isArray(carModelData.Manufacturer) 
-        ? carModelData.Manufacturer[0] 
-        : carModelData.Manufacturer;
-      
-      const carBrand = manufacturerData?.Manufacturer_Name || "";
-      const carModel = carModelData.Model_Name;
-      // --- SAFE EXTRACTION END ---
+          const manufacturerData = Array.isArray(carModelData.Manufacturer)
+            ? carModelData.Manufacturer[0]
+            : carModelData.Manufacturer;
 
-      const fullCarName = `${carBrand} ${carModel}`.trim();
+          const carBrand = manufacturerData?.Manufacturer_Name || "";
+          const carModel = carModelData.Model_Name;
+          const fullCarName = `${carBrand} ${carModel}`.trim();
 
-      // Format Date
-      const dateObj = new Date(booking.Booking_Start_Date_Time);
-      const dateStr = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      const timeStr = dateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+          const dateObj = new Date(booking.Booking_Start_Date_Time);
+          const dateStr = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+          const timeStr = dateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-      // Create Message
-      const message = `Hi ${customerName}, reminder for your rental of ${fullCarName} tomorrow (${dateStr} at ${timeStr}). Ref: ${booking.Booking_ID}. See you soon!`;
+          const message = `Hi ${customerData.First_Name}, reminder for your rental of ${fullCarName} tomorrow (${dateStr} at ${timeStr}). Ref: ${booking.Booking_ID}. See you soon!`;
 
-      // Format Number safely using the variable we created above
-      let formattedNumber = rawContactNumber; 
-      if (formattedNumber && formattedNumber.startsWith('0')) {
-        formattedNumber = '+63' + formattedNumber.substring(1);
-      }
+          const rawContactNumber = customerData.Contact_Number;
+          const formattedNumber = rawContactNumber && rawContactNumber.startsWith('0')
+            ? '+63' + rawContactNumber.substring(1)
+            : rawContactNumber;
 
-      // Send SMS
-      const smsRes = await fetch(process.env.NEXT_PUBLIC_SITE_URL + '/api/sms', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: formattedNumber,
-          text: message
+          await sendSMS(formattedNumber, message);
+          return { id: booking.Booking_ID, status: 'Sent', car: fullCarName };
         })
+      );
+
+      settled.forEach((outcome, idx) => {
+        const bookingId = chunk[idx].Booking_ID;
+        if (outcome.status === 'fulfilled') {
+          results.push(outcome.value);
+          if (outcome.value.status === 'Sent') {
+            sentIds.push(bookingId);
+          }
+        } else {
+          results.push({
+            id: bookingId,
+            status: 'Failed',
+            error: outcome.reason instanceof Error ? outcome.reason.message : 'SMS send failed',
+          });
+        }
       });
+    }
 
-      const smsData = await smsRes.json();
+    if (sentIds.length > 0) {
+      const { error: updateError } = await supabaseAdmin
+        .from('Booking_Details')
+        .update({ reminder_sent: true })
+        .in('Booking_ID', sentIds);
 
-      if (smsData.success) {
-        // Mark as sent
-        await supabase
-          .from('Booking_Details')
-          .update({ reminder_sent: true })
-          .eq('Booking_ID', booking.Booking_ID);
-
-        results.push({ id: booking.Booking_ID, status: 'Sent', car: fullCarName });
-      } else {
-        results.push({ id: booking.Booking_ID, status: 'Failed', error: smsData.error });
+      if (updateError) {
+        console.error("Failed to mark reminders as sent:", updateError);
       }
     }
-    return NextResponse.json({ 
-      success: true, 
-      processed: results.length, 
-      details: results 
-    });
 
+    return NextResponse.json({
+      success: true,
+      processed: results.length,
+      details: results,
+    });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
