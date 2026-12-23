@@ -433,12 +433,13 @@ const BookingPage: React.FC = () => {
               <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="md:col-span-2">
-                    <label className="field-label">Select car <span className="text-red-500">*</span></label>
+                    <label id="select-car-label" className="field-label">Select car <span className="text-red-500">*</span></label>
                     <SelectCar 
                         selectedCar={selectedCar} 
                         setSelectedCar={setSelectedCar} 
                         onCarSelect={setSelectedCarData} 
-                        cars={cars} 
+                        cars={cars}
+                        labelId="select-car-label"
                     />
                   </div>
                   <div><label className="field-label">Transmission</label><input type="text" disabled value={selectedCarData?.transmission || "—"} className="field" /></div>

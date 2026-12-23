@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, ChevronDown, X } from "lucide-react";
 import { Car } from "@/types";
 import CarCard from "./CarCard";
 
@@ -9,13 +10,15 @@ interface SelectCarProps {
   setSelectedCar: React.Dispatch<React.SetStateAction<number | null>>;
   onCarSelect?: (car: Car | null) => void;
   cars: Car[]; // Required car data prop
+  labelId?: string;
 }
 
 export default function SelectCar({ 
   selectedCar, 
   setSelectedCar, 
   onCarSelect, 
-  cars 
+  cars,
+  labelId,
 }: SelectCarProps) {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -43,7 +46,7 @@ export default function SelectCar({
     onCarSelect?.(null);
   };
 
-  // Close dropdown when clicking outside
+  // Close dropdown when clicking outside or pressing Escape
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -51,120 +54,143 @@ export default function SelectCar({
       }
     };
 
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+
     document.addEventListener("mousedown", handleClickOutside);
+    if (isOpen) {
+      document.addEventListener("keydown", handleKeyDown);
+    }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [isOpen]);
 
   return (
     <div className="relative" ref={dropdownRef}>
       {/* Dropdown trigger */}
-      <div
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-blue-500 focus:border-blue-500 bg-white cursor-pointer hover:border-gray-400 transition-colors"
-      >
-        {selectedCarData ? (
-          <div className="flex items-center justify-between">
-            <span>{`${selectedCarData.brand} ${selectedCarData.model} ${selectedCarData.year}`}</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleClearSelection();
-                }}
-                className="text-gray-400 hover:text-gray-600 text-xs"
-              >
-                ✕
-              </button>
-              <span className="text-gray-400">▼</span>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center justify-between text-gray-500">
-            <span>Select car</span>
-            <span className="text-gray-400">▼</span>
-          </div>
+      <div className="flex min-h-11 w-full items-stretch rounded-md border border-line-strong bg-surface transition-colors hover:border-ink-3 focus-within:border-forest focus-within:ring-1 focus-within:ring-forest">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-labelledby={labelId}
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 px-3.5 py-2.5 text-left text-[15px] text-ink"
+        >
+          <span className={`truncate ${selectedCarData ? "text-ink" : "text-ink-3"}`}>
+            {selectedCarData
+              ? `${selectedCarData.brand} ${selectedCarData.model} ${selectedCarData.year}`
+              : "Select car"}
+          </span>
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            focusable="false"
+            className={`shrink-0 text-ink-2 transition-transform ${isOpen ? "rotate-180" : ""}`}
+          />
+        </button>
+        {selectedCarData && (
+          <button
+            type="button"
+            onClick={handleClearSelection}
+            aria-label="Clear selected car"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-r-md border-l border-line text-ink-2 transition-colors hover:bg-ink/5 hover:text-ink"
+          >
+            <X size={16} aria-hidden="true" focusable="false" />
+          </button>
         )}
       </div>
 
       {/* Dropdown content */}
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded-md shadow-lg z-10 p-4">
-          <h3 className="text-sm font-medium text-gray-700 mb-3">Select a car:</h3>
+        <div className="absolute top-full left-0 right-0 z-20 mt-1 rounded-md border border-line-strong bg-surface p-3 shadow-lg sm:p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-medium text-ink">Select a car</h3>
+            {availableCars.length > 1 && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollBy(-252)}
+                  aria-label="Scroll cars left"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-line-strong bg-surface text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper"
+                >
+                  <ArrowLeft size={16} aria-hidden="true" focusable="false" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollBy(252)}
+                  aria-label="Scroll cars right"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-line-strong bg-surface text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper"
+                >
+                  <ArrowRight size={16} aria-hidden="true" focusable="false" />
+                </button>
+              </div>
+            )}
+          </div>
 
           {availableCars.length === 0 && (
-            <div className="text-center py-4">
-              <p className="text-sm text-gray-500">No available cars</p>
-              <p className="text-xs text-gray-400 mt-1">
+            <div className="py-4 text-center">
+              <p className="text-sm text-ink-2">No available cars</p>
+              <p className="mt-1 text-xs text-ink-3">
                 {cars.length > 0 ? "All cars are currently in maintenance" : "No car models available"}
               </p>
             </div>
           )}
 
           {availableCars.length > 0 && (
-            <div className="flex items-center">
-              <button
-                type="button"
-                onClick={() => scrollBy(-320)}
-                className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 shadow-sm mr-2 flex-shrink-0 z-20"
-                aria-label="Scroll left"
-              >
-                ‹
-              </button>
-
-              <div
-                ref={scrollRef}
-                className="flex overflow-x-auto gap-4 snap-x snap-mandatory scrollbar-hide flex-1"
-                style={{ scrollBehavior: "smooth" }}
-              >
-                {availableCars.map((car) => (
+            <div
+              ref={scrollRef}
+              className="custom-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto p-1 pb-2"
+              style={{ scrollBehavior: "smooth" }}
+            >
+              {availableCars.map((car) => {
+                const isSelected = selectedCar === car.id;
+                return (
                   <div
                     key={`car-${car.id}`}
                     onClick={() => handleCarSelect(car)}
                     role="button"
                     tabIndex={0}
-                    className={`flex-shrink-0 cursor-pointer transition-all duration-200 snap-start
-                      ${selectedCar === car.id ? "ring-2 ring-blue-500 ring-offset-2 rounded-md" : "hover:scale-105"}`}
+                    aria-pressed={isSelected}
+                    className={`w-56 shrink-0 snap-start rounded-md border bg-surface p-3 text-left transition-colors cursor-pointer sm:w-60 ${
+                      isSelected
+                        ? "border-forest bg-forest-tint/40 ring-2 ring-forest/30"
+                        : "border-line hover:border-ink-3"
+                    }`}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
                         handleCarSelect(car);
                       }
                     }}
                   >
-                    <CarCard car={car} />
+                    <CarCard car={car} compact />
                   </div>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => scrollBy(320)}
-                className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 shadow-sm ml-2 flex-shrink-0 z-20"
-                aria-label="Scroll right"
-              >
-                ›
-              </button>
+                );
+              })}
             </div>
           )}
 
           {/* Selected car preview */}
           {selectedCarData && (
-            <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
-              <h4 className="text-sm font-medium text-blue-800 mb-2">Currently Selected:</h4>
-              <div className="flex items-center gap-4">
+            <div className="mt-4 rounded-md border border-line bg-paper/60 p-3">
+              <h4 className="mb-2 text-xs font-medium text-ink-2">Currently selected</h4>
+              <div className="flex items-center gap-3">
                 {selectedCarData.image && (
-                  <img 
-                    src={selectedCarData.image} 
+                  <img
+                    src={selectedCarData.image}
                     alt={`${selectedCarData.brand} ${selectedCarData.model}`}
-                    className="w-16 h-16 object-cover rounded-lg"
+                    className="h-12 w-16 shrink-0 rounded-sm object-cover"
                   />
                 )}
-                <div>
-                  <p className="font-semibold">{`${selectedCarData.brand} ${selectedCarData.model} ${selectedCarData.year}`}</p>
-                  <p className="text-sm text-gray-600">{selectedCarData.transmission} • {selectedCarData.fuelType}</p>
-                  <p className="text-xs text-gray-500">Status: {selectedCarData.status?.status}</p>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-ink">{`${selectedCarData.brand} ${selectedCarData.model} ${selectedCarData.year}`}</p>
+                  <p className="text-xs text-ink-2">{selectedCarData.transmission} · {selectedCarData.fuelType}</p>
+                  <p className="text-xs text-ink-3">Status: {selectedCarData.status?.status}</p>
                 </div>
               </div>
             </div>
