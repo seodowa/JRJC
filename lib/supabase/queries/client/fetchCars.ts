@@ -150,6 +150,46 @@ export const fetchSpecificCar = async (car_id: number): Promise<Car> => {
   }
 }
 
+export type CarOption = Pick<Car, 'id' | 'brand' | 'model' | 'year'>;
+
+export const fetchCarOptions = async (): Promise<CarOption[]> => {
+  const supabase = createClient();
+
+  try {
+    const { data, error } = await supabase
+      .from("Car_Models")
+      .select(`
+        Model_ID,
+        Model_Name,
+        Year_Model,
+        Manufacturer (
+          Manufacturer_Name
+        )
+      `)
+      .eq('is_deleted', false)
+      .order('Model_Name', { ascending: true });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return (data ?? []).map((car) => {
+      const manufacturer = Array.isArray(car.Manufacturer)
+        ? car.Manufacturer[0]
+        : car.Manufacturer;
+      return {
+        id: car.Model_ID,
+        brand: manufacturer?.Manufacturer_Name ?? "",
+        model: car.Model_Name,
+        year: car.Year_Model,
+      };
+    });
+  } catch (error) {
+    console.error("Error fetching car options:", error);
+    throw error;
+  }
+};
+
 export const fetchCarStatuses = async (): Promise<CarStatus[]> => {
     const supabase = createClient();
     try {
