@@ -4,7 +4,10 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/utils/supabase/admin"; // Import supabaseAdmin
 
-const secretKey = "secret";
+const secretKey = process.env.JWT_SECRET;
+if (!secretKey) {
+  throw new Error("JWT_SECRET environment variable is not set.");
+}
 const key = new TextEncoder().encode(secretKey);
 
 export async function encrypt(payload: any) {
@@ -49,13 +52,15 @@ export const getSession = cache(async () => {
     }
 
     // `iat` is in seconds, so we convert it to milliseconds to compare with JS Date
-    const tokenIssuedAt = new Date(sessionPayload.iat * 1000);
-    const roleLastChangedAt = new Date(account.role_last_changed_at);
+    if (account.role_last_changed_at) {
+      const tokenIssuedAt = new Date(sessionPayload.iat * 1000);
+      const roleLastChangedAt = new Date(account.role_last_changed_at);
 
-    if (tokenIssuedAt < roleLastChangedAt) {
-      // The role was changed AFTER the token was issued. Invalidate session.
-      console.log(`Stale session detected for user ${sessionPayload.user.id}. Invalidating.`);
-      return null;
+      if (tokenIssuedAt < roleLastChangedAt) {
+        // The role was changed AFTER the token was issued. Invalidate session.
+        console.log(`Stale session detected for user ${sessionPayload.user.id}. Invalidating.`);
+        return null;
+      }
     }
   } catch (dbError) {
       console.error("Database error during session validation:", dbError);

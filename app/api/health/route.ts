@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import { supabaseAdmin } from "@/utils/supabase/admin";
 
 export async function GET() {
   const supabase = await createClient();
@@ -12,7 +13,7 @@ export async function GET() {
 
   try {
     // 1. Test Database Connection (your existing test)
-    const { data: dbData, error: dbError } = await supabase
+    const { data: dbData, error: dbError } = await supabaseAdmin
       .from("Accounts")
       .select("ID")
       .limit(1);
@@ -23,11 +24,10 @@ export async function GET() {
 
     // 2. Test All Auth Endpoints
     healthChecks.auth_endpoints = {
-      login: await testLoginEndpoint(supabase),
-      signup: await testSignupEndpoint(supabase),
+      login: await testLoginEndpoint(),
       logout: await testLogoutEndpoint(supabase),
       session: await testSessionEndpoint(supabase),
-      verify_otp: await testVerifyOtpEndpoint(supabase)
+      verify_otp: await testVerifyOtpEndpoint()
     };
 
     // Overall status
@@ -54,10 +54,10 @@ export async function GET() {
 }
 
 // Test Login Endpoint Dependencies
-async function testLoginEndpoint(supabase: any) {
+async function testLoginEndpoint() {
   try {
     // Test the exact query used in login route
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin
       .from('Accounts')
       .select('"ID", "Username", "Password", "Email"')
       .limit(1);
@@ -87,29 +87,6 @@ async function testLoginEndpoint(supabase: any) {
     return { 
       status: 'healthy', 
       details: `Login query working, ${data.length} records found` 
-    };
-
-  } catch (error: any) {
-    return { status: 'error', details: error.message };
-  }
-}
-
-// Test Signup Endpoint Dependencies  
-async function testSignupEndpoint(supabase: any) {
-  try {
-    // Test if we can access Accounts table for signup
-    const { data, error } = await supabase
-      .from('Accounts')
-      .select('"ID", "Username", "Email"')
-      .limit(1);
-
-    if (error) {
-      return { status: 'error', details: `Signup check failed: ${error.message}` };
-    }
-
-    return { 
-      status: 'healthy', 
-      details: 'Signup dependencies available' 
     };
 
   } catch (error: any) {
@@ -158,10 +135,10 @@ async function testSessionEndpoint(supabase: any) {
 }
 
 // Test Verify OTP Endpoint Dependencies
-async function testVerifyOtpEndpoint(supabase: any) {
+async function testVerifyOtpEndpoint() {
   try {
     // Test if we can access verification token columns
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin
       .from('Accounts')
       .select('"ID", verification_token, verification_token_expires_at')
       .limit(1);
@@ -185,7 +162,6 @@ function checkOverallHealth(healthChecks: any) {
   const allDbChecks = [
     healthChecks.database.status,
     healthChecks.auth_endpoints.login.status,
-    healthChecks.auth_endpoints.signup.status,
     healthChecks.auth_endpoints.logout.status, 
     healthChecks.auth_endpoints.session.status,
     healthChecks.auth_endpoints.verify_otp.status

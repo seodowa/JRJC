@@ -6,7 +6,14 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Only run auth checks on protected routes
-  const protectedRoutes = ['/adminSU/dashboard', '/adminSU/bookings', '/adminSU/cars', '/adminSU/reviews', '/adminSU/settings'];
+  const protectedRoutes = [
+    '/adminSU/dashboard',
+    '/adminSU/manageBookings',
+    '/adminSU/manageCars',
+    '/adminSU/adminReviews',
+    '/adminSU/cms',
+    '/adminSU/settings',
+  ];
   const isProtected = protectedRoutes.some((path) => pathname.startsWith(path));
 
   // Pass through non-protected routes
@@ -26,8 +33,8 @@ export async function proxy(request: NextRequest) {
     // Decrypt and validate your custom session
     const session = await decrypt(sessionCookie);
     
-    // Check if session is expired
-    if (new Date() > new Date(session.expires)) {
+    // Check if session is valid and not expired
+    if (!session || !session.user || !session.expires || new Date() > new Date(session.expires)) {
       return NextResponse.redirect(new URL('/adminSU', request.url));
     }
 
