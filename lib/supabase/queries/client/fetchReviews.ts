@@ -1,5 +1,6 @@
 import { createClient } from "@/utils/supabase/client";
 import { Car, Review } from "@/types";
+import { isCarAvailable } from "@/lib/carStatus";
 
 type RelationItem<T> = T | T[] | null | undefined;
 
@@ -24,6 +25,11 @@ const fetchCarsByIds = async (
             Year_Model,
             Number_Of_Seats,
             color_code,
+            status_id,
+            Car_Status (
+                id,
+                status
+            ),
             Transmission_Types (
                 Name
             ),
@@ -45,6 +51,7 @@ const fetchCarsByIds = async (
         const transmission = firstRelation(car.Transmission_Types as RelationItem<{ Name: string }>);
         const manufacturer = firstRelation(car.Manufacturer as RelationItem<{ Manufacturer_Name: string }>);
         const fuel = firstRelation(car.Fuel_Types as RelationItem<{ Fuel: string }>);
+        const carStatus = firstRelation(car.Car_Status as RelationItem<{ id: number; status: string }>);
 
         carMap.set(car.Model_ID, {
             id: car.Model_ID,
@@ -54,10 +61,10 @@ const fetchCarsByIds = async (
             transmission: (transmission?.Name || "Unknown") as Car["transmission"],
             fuelType: (fuel?.Fuel || "Unknown") as Car["fuelType"],
             seats: car.Number_Of_Seats,
-            available: true,
-            color: car.color_code,
+            available: isCarAvailable(car.status_id, carStatus),
+            color: car.color_code ?? undefined,
             price: undefined,
-            status: undefined,
+            status: carStatus ? { id: carStatus.id, status: carStatus.status } : undefined,
         });
     }
 

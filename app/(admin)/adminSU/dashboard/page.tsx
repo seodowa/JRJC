@@ -4,6 +4,7 @@ import { fetchUser } from '@/lib/supabase/queries/admin/fetchUser';
 import { fetchOngoingBookings } from '@/lib/supabase/queries/admin/fetchOngoingBookings';
 import { fetchPendingBookings } from '@/lib/supabase/queries/admin/fetchPendingBookings';
 import { fetchAllReviews } from '@/lib/supabase/queries/admin/fetchReviews';
+import { CAR_STATUS_AVAILABLE_ID } from '@/lib/carStatus';
 import WelcomeMessage from '@/components/admin/dashboard/WelcomeMessage';
 import Bookings from '@/components/admin/dashboard/Bookings';
 import CustomCalendar from '@/components/admin/dashboard/CustomCalendar';
@@ -26,7 +27,7 @@ export default async function DashboardPage() {
     fetchAllReviews({ since: thirtyDaysAgo }),
   ]);
 
-  const availableCars = cars.filter(car => car.status_id === 1).length;
+  const availableCars = cars.filter(car => car.status_id === CAR_STATUS_AVAILABLE_ID).length;
   const kpis = [
     { label: 'Pending', value: pendingBookings.length, note: 'Need approval' },
     { label: 'On trip', value: ongoingBookings.length, note: 'Ongoing bookings' },

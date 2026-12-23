@@ -6,8 +6,8 @@ export interface CarClass {
 export interface LateFee {
   ID: number;
   value: number;
-  Car_Class_FK: number;
-  Car_Class: CarClass;
+  Car_Class_FK: number | null;
+  Car_Class: CarClass | null;
 }
 
 export const fetchLateFeesService = async (): Promise<LateFee[]> => {

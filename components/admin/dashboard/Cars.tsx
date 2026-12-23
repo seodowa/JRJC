@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { DashboardCarData } from "@/types";
+import { CAR_STATUS_AVAILABLE_ID, CAR_STATUS_TRAVELING_ID } from "@/lib/carStatus";
 import Badge from "@/components/ui/Badge";
 import { buttonClass } from "@/components/ui/button";
 import AsyncButton from "@/components/AsyncButton";
@@ -63,8 +64,8 @@ const Cars: React.FC<CarsProps> = ({ cars }) => {
         </div>
         <ul className="flex-grow">
           {cars.map((car) => {
-            const isAvailable = car.status_id === 1; // 1 for Parked
-            const isTraveling = car.status_id === 2; // 2 for Traveling
+            const isAvailable = car.status_id === CAR_STATUS_AVAILABLE_ID; // 1 for Parked
+            const isTraveling = car.status_id === CAR_STATUS_TRAVELING_ID; // 2 for Traveling
             const statusLabel = isAvailable ? 'Available' : isTraveling ? 'On trip' : 'Unavailable';
 
             return (

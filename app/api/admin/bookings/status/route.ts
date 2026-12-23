@@ -18,7 +18,7 @@ const fetchSMSTemplates = async () => {
     }
 
     return data.reduce((acc, item) => {
-        acc[item.key] = item.value;
+        if (item.value != null) acc[item.key] = item.value;
         return acc;
     }, {} as Record<string, string>);
 };

@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/utils/supabase/admin";
 import { Car, Review } from "@/types";
 import { verifyAdmin } from "@/lib/auth";
+import { isCarAvailable } from "@/lib/carStatus";
 
 type RelationItem<T> = T | T[] | null | undefined;
 
@@ -22,6 +23,11 @@ const fetchCarsByIdsAdmin = async (carIds: number[]): Promise<Map<number, Car>> 
             Year_Model,
             Number_Of_Seats,
             color_code,
+            status_id,
+            Car_Status (
+                id,
+                status
+            ),
             Transmission_Types (
                 Name
             ),
@@ -41,6 +47,7 @@ const fetchCarsByIdsAdmin = async (carIds: number[]): Promise<Map<number, Car>> 
         const transmission = firstRelation(car.Transmission_Types as RelationItem<{ Name: string }>);
         const manufacturer = firstRelation(car.Manufacturer as RelationItem<{ Manufacturer_Name: string }>);
         const fuel = firstRelation(car.Fuel_Types as RelationItem<{ Fuel: string }>);
+        const carStatus = firstRelation(car.Car_Status as RelationItem<{ id: number; status: string }>);
 
         carMap.set(car.Model_ID, {
             id: car.Model_ID,
@@ -50,10 +57,10 @@ const fetchCarsByIdsAdmin = async (carIds: number[]): Promise<Map<number, Car>> 
             transmission: (transmission?.Name || "Unknown") as Car["transmission"],
             fuelType: (fuel?.Fuel || "Unknown") as Car["fuelType"],
             seats: car.Number_Of_Seats,
-            available: true,
-            color: car.color_code,
+            available: isCarAvailable(car.status_id, carStatus),
+            color: car.color_code ?? undefined,
             price: undefined,
-            status: undefined,
+            status: carStatus ? { id: carStatus.id, status: carStatus.status } : undefined,
         });
     }
 
@@ -71,7 +78,7 @@ export const fetchAllReviews = async (options?: { since?: Date }): Promise<Revie
             .order("created_at", { ascending: false });
 
         if (options?.since) {
-            query = query.gte("created_at", options.since.toISOString());
+            query = query.gte("created_at", options.since.toISOString().split("T")[0]);
         }
 
         const { data: reviewsData, error: reviewsError } = await query;
@@ -148,13 +155,9 @@ export const fetchAdminReviewsPage = async (
         }
 
         if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-            const start = new Date(`${date}T00:00:00.000Z`);
-            if (!Number.isNaN(start.getTime())) {
-                const end = new Date(start);
-                end.setUTCDate(end.getUTCDate() + 1);
-                query = query
-                    .gte("created_at", start.toISOString())
-                    .lt("created_at", end.toISOString());
+            const parsed = new Date(`${date}T00:00:00.000Z`);
+            if (!Number.isNaN(parsed.getTime())) {
+                query = query.eq("created_at", date);
             }
         }
 

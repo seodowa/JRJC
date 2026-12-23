@@ -3,13 +3,13 @@ import Carousel from "../Carousel";
 import SectionHeader from "../ui/SectionHeader";
 import { fetchCars } from "@/lib/supabase/queries/client/fetchCars";
 import { fetchCMSContentMap } from "@/lib/supabase/queries/cms";
+import { CAR_STATUS_IN_MAINTENANCE_ID } from "@/lib/carStatus";
 
 export default async function CarsSection() {
   const [cars, fees] = await Promise.all([fetchCars(), fetchCMSContentMap("fees")]);
   // Same parsing and default as getNumber("fees", "car_wash_fee", 300) on the booking page
   const carWashFee = fees.car_wash_fee?.value ? parseFloat(fees.car_wash_fee.value) : 300;
-  const IN_MAINTENANCE = 3; // status id for car in maintenance
-  const available = cars.filter(car => car.status?.id !== IN_MAINTENANCE);
+  const available = cars.filter(car => car.status?.id !== CAR_STATUS_IN_MAINTENANCE_ID);
 
   return (
     <section aria-labelledby="cars-heading" className="overflow-x-clip pb-20 sm:pb-24 lg:pb-28">

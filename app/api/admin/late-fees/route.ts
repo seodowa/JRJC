@@ -17,6 +17,7 @@ export async function GET(req: Request) {
         value,
         Car_Class_FK,
         Car_Class (
+          ID,
           Class
         )
       `);

@@ -21,6 +21,7 @@ export async function GET(
     .from('Booking_Details')
     .select(`
       Booking_ID,
+      Model_ID,
       Booking_Start_Date_Time,
       Booking_End_Date_Time,
       Duration,

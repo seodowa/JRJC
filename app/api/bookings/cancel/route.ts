@@ -16,7 +16,7 @@ const fetchSMSTemplates = async () => {
     }
 
     return data.reduce((acc, item) => {
-        acc[item.key] = item.value;
+        if (item.value != null) acc[item.key] = item.value;
         return acc;
     }, {} as Record<string, string>);
 };
@@ -55,6 +55,10 @@ export async function POST(req: Request) {
     }
 
     // OTP Verification
+    if (!booking.cancellation_otp || !booking.cancellation_otp_expiry) {
+      return NextResponse.json({ error: 'Invalid or expired OTP' }, { status: 400 });
+    }
+
     const hashedOtp = createHash('sha256').update(otp).digest('hex');
 
     if (booking.cancellation_otp !== hashedOtp) {
@@ -67,7 +71,7 @@ export async function POST(req: Request) {
 
     // Check if cancellable (1=Pending, 2=Confirmed)
     const validStatuses = [1, 2];
-    if (!validStatuses.includes(booking.Booking_Status_ID)) {
+    if (booking.Booking_Status_ID == null || !validStatuses.includes(booking.Booking_Status_ID)) {
       return NextResponse.json({ error: 'Booking cannot be cancelled in its current status' }, { status: 400 });
     }
 

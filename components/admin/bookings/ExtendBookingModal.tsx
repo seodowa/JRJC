@@ -74,7 +74,7 @@ const ExtendBookingModal = ({ isOpen, onClose, booking, onConfirm }: ExtendBooki
 
         <div className="mb-6">
           <BookingCalendar
-            selectedCar={booking.Model_ID} 
+            selectedCar={booking.Model_ID ?? null} 
             startDate={startDate}
             endDate={endDate}
             onStartDateChange={() => {}} // No-op, start date is locked

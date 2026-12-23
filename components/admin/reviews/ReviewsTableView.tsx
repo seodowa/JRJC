@@ -4,7 +4,7 @@ import Badge from "@/components/ui/Badge";
 import { Review } from '@/types';
 
 // Helper function to format the date
-const formatDate = (date: Date) => {
+const formatDate = (date: Date | string) => {
   return new Date(date).toLocaleDateString('en-US', {
     year: 'numeric',
     month: '2-digit',

@@ -60,9 +60,9 @@ export const useCarPricing = (
       if (!areaPricing) return 0;
 
       if (duration === "12 hours") {
-        return areaPricing.Price_12_Hours || 0;
+        return areaPricing.Price_12_Hours ?? 0;
       } else if (duration === "24 hours") {
-        return areaPricing.Price_24_Hours;
+        return areaPricing.Price_24_Hours ?? 0;
       }
 
       return 0;

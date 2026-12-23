@@ -169,9 +169,9 @@ const BookingDetailsModal = ({
                       ) : (
                         <div className="space-y-1 text-sm">
                           <p className="text-gray-600"><strong>Initial Total:</strong> P{booking.Payment_Details.initial_total_payment?.toFixed(2)}</p>
-                          {booking.Payment_Details.additional_fees > 0 && <p className="text-red-600"><strong>Late Fees:</strong> P{booking.Payment_Details.additional_fees.toFixed(2)}</p>}
-                          {booking.Payment_Details.total_payment && <p className="font-medium">Final total: <span className="num text-clay">₱{booking.Payment_Details.total_payment.toFixed(2)}</span></p>}
-                          <p className="text-gray-600"><strong>Status:</strong> {booking.Payment_Details.payment_status}</p>
+                          {(booking.Payment_Details.additional_fees ?? 0) > 0 && <p className="text-red-600"><strong>Late Fees:</strong> P{(booking.Payment_Details.additional_fees ?? 0).toFixed(2)}</p>}
+                          {booking.Payment_Details.total_payment != null && <p className="font-medium">Final total: <span className="num text-clay">₱{booking.Payment_Details.total_payment.toFixed(2)}</span></p>}
+                          <p className="text-gray-600"><strong>Status:</strong> {booking.Payment_Details.payment_status ?? 'Not Paid'}</p>
                           {booking.Payment_Details.bf_reference_number && <p className="text-gray-600"><strong>Ref No:</strong> {booking.Payment_Details.bf_reference_number}</p>}
                         </div>
                       )}
@@ -182,7 +182,7 @@ const BookingDetailsModal = ({
                 {/* Customer Info */}
                 <div>
                   <h3 className="eyebrow mb-3">Customer Information</h3>
-                  <p className="text-sm text-gray-600"><strong>Name:</strong> {booking.Customer.First_Name} {booking.Customer.Last_Name} {booking.Customer.Suffix || ''}</p>
+                  <p className="text-sm text-gray-600"><strong>Name:</strong> {booking.Customer.First_Name} {booking.Customer.Last_Name || ''} {booking.Customer.Suffix || ''}</p>
                   <p className="text-sm text-gray-600"><strong>Email:</strong> {booking.Customer.Email || 'N/A'}</p>
                   <p className="text-sm text-gray-600"><strong>Contact:</strong> {booking.Customer.Contact_Number || 'N/A'}</p>
                 </div>

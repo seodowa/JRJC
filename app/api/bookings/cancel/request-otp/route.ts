@@ -16,7 +16,7 @@ const fetchSMSTemplates = async () => {
     }
 
     return data.reduce((acc, item) => {
-        acc[item.key] = item.value;
+        if (item.value != null) acc[item.key] = item.value;
         return acc;
     }, {} as Record<string, string>);
 };
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
 
     // Check if cancellable
     const validStatuses = [1, 2]; // Pending, Confirmed
-    if (!validStatuses.includes(booking.Booking_Status_ID)) {
+    if (booking.Booking_Status_ID == null || !validStatuses.includes(booking.Booking_Status_ID)) {
       return NextResponse.json({ error: 'Booking cannot be cancelled in its current status' }, { status: 400 });
     }
 

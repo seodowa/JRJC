@@ -40,8 +40,8 @@ export async function GET() {
       `)
       .gte('Booking_Start_Date_Time', tomorrowStart.toISOString())
       .lte('Booking_Start_Date_Time', tomorrowEnd.toISOString())
-      .eq('reminder_sent', false)
-      .neq('Booking_Status_ID', 3) // Assuming 3 is Cancelled
+      .or('reminder_sent.is.null,reminder_sent.eq.false')
+      .eq('Booking_Status_ID', 2) // 2 = Confirmed
       .limit(MAX_BOOKINGS_PER_RUN);
 
     if (error) {
@@ -63,7 +63,7 @@ export async function GET() {
           const customerData = Array.isArray(booking.Customer) ? booking.Customer[0] : booking.Customer;
           const carModelData = Array.isArray(booking.Car_Models) ? booking.Car_Models[0] : booking.Car_Models;
 
-          if (!customerData || !carModelData) {
+          if (!customerData || !carModelData || !booking.Booking_Start_Date_Time || !customerData.Contact_Number) {
             return { id: booking.Booking_ID, status: 'Skipped', error: 'Incomplete data' };
           }
 

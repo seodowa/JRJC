@@ -65,11 +65,11 @@ const FinishBookingModal = ({ isOpen, onClose, booking, onSuccess }: FinishBooki
     carClassId = booking.Car_Models.Car_Class_FK;
     const foundLateFee = lateFees.find(fee => fee.Car_Class_FK === carClassId);
     if (foundLateFee) {
-      carClassName = foundLateFee.Car_Class.Class;
+      carClassName = foundLateFee.Car_Class?.Class ?? 'N/A';
     }
   }
   
-  const applicableLateFeeRate = lateFees.find(fee => fee.Car_Class_FK === carClassId)?.value || 0;
+  const applicableLateFeeRate = Number(lateFees.find(fee => fee.Car_Class_FK === carClassId)?.value) || 0;
   const calculatedAdditionalFees = additionalHours * applicableLateFeeRate;
 
   const initialTotalPayment = booking.Payment_Details?.initial_total_payment || 0; // Get from fetched Payment_Details

@@ -90,8 +90,15 @@ const BookingPage: React.FC = () => {
       .channel('realtime-bookings')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'bookings' },
-        (payload) => {
+        { event: '*', schema: 'public', table: 'Booking_Details' },
+        () => {
+          setRefreshKey((prev) => prev + 1);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'Car_Models' },
+        () => {
           setRefreshKey((prev) => prev + 1);
         }
       )

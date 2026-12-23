@@ -125,7 +125,7 @@ const OngoingBookingModal = ({ isOpen, onClose, booking, onSuccess, onExtend }: 
   if (localBooking.Car_Models?.Car_Class_FK) {
     carClassId = localBooking.Car_Models.Car_Class_FK;
   }
-  const lateFeeRate = lateFees.find(f => f.Car_Class_FK === carClassId)?.value || 0;
+  const lateFeeRate = Number(lateFees.find(f => f.Car_Class_FK === carClassId)?.value) || 0;
   
   const calculatedLateFees = additionalHours * lateFeeRate;
   const initialTotal = localBooking.Payment_Details?.initial_total_payment || 0;
@@ -286,7 +286,7 @@ const OngoingBookingModal = ({ isOpen, onClose, booking, onSuccess, onExtend }: 
                 {/* Customer Info */}
                 <div>
                   <h3 className="eyebrow mb-3">Customer Information</h3>
-                  <p className="text-sm text-gray-600"><strong>Name:</strong> {localBooking.Customer.First_Name} {localBooking.Customer.Last_Name} {localBooking.Customer.Suffix || ''}</p>
+                  <p className="text-sm text-gray-600"><strong>Name:</strong> {localBooking.Customer.First_Name} {localBooking.Customer.Last_Name || ''} {localBooking.Customer.Suffix || ''}</p>
                   <p className="text-sm text-gray-600"><strong>Email:</strong> {localBooking.Customer.Email || 'N/A'}</p>
                   <p className="text-sm text-gray-600"><strong>Contact:</strong> {localBooking.Customer.Contact_Number || 'N/A'}</p>
                 </div>

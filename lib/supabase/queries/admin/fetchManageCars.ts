@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/utils/supabase/admin";
 import { Car, CarPricing, CarStatus } from "@/types";
 import { verifyAdmin } from "@/lib/auth";
+import { isCarAvailable } from "@/lib/carStatus";
 
 export const fetchDisplayManageCars = async (): Promise<Car[]> => {
     const session = await verifyAdmin();
@@ -31,7 +32,7 @@ export const fetchDisplayManageCars = async (): Promise<Car[]> => {
     return data.map((car: any) => {
         const carPricing: CarPricing[] = car.Car_Pricing?.map((price: any) => ({
             Car_ID: price.Car_ID,
-            Location: price.Location?.location_name,
+            Location: price.Location?.location_name ?? "",
             Price_12_Hours: price.Price_12_Hours,
             Price_24_Hours: price.Price_24_Hours
         })) || [];
@@ -43,11 +44,11 @@ export const fetchDisplayManageCars = async (): Promise<Car[]> => {
             year: car.Year_Model,
             transmission: car.Transmission_Types?.Name || "Unknown",
             fuelType: car.Fuel_Types?.Fuel || "Unknown",
-            image: car.image,
+            image: car.image ?? undefined,
             price: carPricing,
             seats: car.Number_Of_Seats,
-            available: car.Available || true,
-            color: car.color_code,
+            available: isCarAvailable(car.status_id, car.Car_Status),
+            color: car.color_code ?? undefined,
             status: car.Car_Status ? { id: car.Car_Status.id, status: car.Car_Status.status } : undefined
         };
     });

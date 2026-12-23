@@ -8,7 +8,7 @@ export interface Review {
   comment: string
   car?: Car          // Which car this is for
   helpfulCount: number
-  createdAt: Date         // When posted
+  createdAt: Date | string // When posted
 }
 
 export interface ReviewForDisplay extends Review {
