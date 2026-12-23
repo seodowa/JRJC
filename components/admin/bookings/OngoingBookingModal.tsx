@@ -41,14 +41,19 @@ const OngoingBookingModal = ({ isOpen, onClose, booking, onSuccess, onExtend }: 
     if (isOpen && booking) {
       setLocalBooking(booking);
       loadLateFees();
-      
-      // Push history state for back button support
-      window.history.pushState({ modalOpen: true }, '', window.location.href);
-      const handlePopState = () => onClose();
-      window.addEventListener('popstate', handlePopState);
-      return () => window.removeEventListener('popstate', handlePopState);
     }
   }, [isOpen, booking]);
+
+  useEffect(() => {
+    if (!isOpen || isExtendModalOpen || isReturnConfirmOpen || isFinishing) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isExtendModalOpen, isReturnConfirmOpen, isFinishing, onClose]);
 
   // Fetch Signed URL for ID
   useEffect(() => {
@@ -72,7 +77,7 @@ const OngoingBookingModal = ({ isOpen, onClose, booking, onSuccess, onExtend }: 
   }, [booking]);
 
   const handleManualClose = () => {
-    if (isOpen) window.history.back();
+    onClose();
   };
 
   const loadLateFees = async () => {
@@ -194,11 +199,7 @@ const OngoingBookingModal = ({ isOpen, onClose, booking, onSuccess, onExtend }: 
 
       await finishBookingsService([localBooking.Booking_ID], payload);
       toast({ title: "Booking Finished", description: "Booking moved to history." });
-      
-      // Close via back (removes history state)
-      handleManualClose();
-      // Wait a tick then call onSuccess (which might also try to close or refresh)
-      setTimeout(onSuccess, 50);
+      onSuccess();
 
     } catch (error: any) {
         toast({ variant: "destructive", title: "Error", description: error.message || "Failed to finish." });
@@ -224,8 +225,8 @@ const OngoingBookingModal = ({ isOpen, onClose, booking, onSuccess, onExtend }: 
           {/* Header */}
           <div className="flex-shrink-0 px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-white">
             <h2 className="text-xl md:text-2xl font-medium truncate pr-4">Ongoing · {localBooking.Booking_ID}</h2>
-            <button type="button" onClick={handleManualClose} className="text-gray-500 p-2 hover:bg-gray-100 rounded-full">
-               <span className="text-2xl leading-none">&times;</span>
+            <button type="button" onClick={handleManualClose} aria-label="Close modal" className="text-gray-500 p-2 hover:bg-gray-100 rounded-full">
+               <span aria-hidden="true" className="text-2xl leading-none">&times;</span>
             </button>
           </div>
           

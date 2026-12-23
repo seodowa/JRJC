@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { Star, X } from 'lucide-react'
 import { useReviewSubmission } from '@/hooks/useReviewSubmissions'
 import { CARS } from '@/lib/data/cars'
-import { redirect } from 'next/navigation'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 
 interface ReviewFormData {
     name: string
@@ -33,23 +34,17 @@ export default function ComposeReviewPage({
         body: '',
         carId: carId
     })
+    const router = useRouter()
     const [hoveredRating, setHoveredRating] = useState(0)
     const [errors, setErrors] = useState<Partial<Record<keyof ReviewFormData, string>>>({})
-    const [submitSuccess, setSubmitSuccess] = useState(false)
 
     const { submitReview, isSubmitting, error: submissionError } = useReviewSubmission({
         carId: formData.carId,
         onSuccess: () => {
-            setSubmitSuccess(true)
-            console.log('Review submitted successfully', getSelectedCarName())
-          
+            toast.success("Review submitted successfully!")
             setFormData({ name: '', rating: 0, title: '', body: '', carId: carId })
-
-            setTimeout(() => {
-                setSubmitSuccess(false)
-                onClose?.()
-                redirect("/#reviews")
-            }, 1000)
+            onClose?.()
+            router.push("/#reviews")
         },
         onError: (error) => {
             console.error('Review submission failed:', error)
@@ -274,13 +269,6 @@ export default function ComposeReviewPage({
                             </span>
                         </div>
                     </div>
-
-                    {/* Success Message */}
-                    {submitSuccess && (
-                        <div className="mb-6 rounded-md border border-green-300 bg-green-50 p-4">
-                            <p className="text-green-800 font-medium">✓ Review submitted successfully!</p>
-                        </div>
-                    )}
 
                     {/* Error Message */}
                     {submissionError && (

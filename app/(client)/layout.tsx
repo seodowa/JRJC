@@ -5,6 +5,7 @@ import "@/app/globals.css";
 import { fetchCMSContent } from '@/lib/supabase/queries/cms';
 import { CMSProvider } from './context/CMSContext';
 import { fontVariables } from '@/lib/fonts';
+import Toaster from '@/components/toast/toaster';
 
 export async function generateMetadata() {
   const cmsContent = await fetchCMSContent();
@@ -41,6 +42,7 @@ export default async function RootLayout({
           <main className="flex-1">{children}</main>
           <Footer />
         </CMSProvider>
+        <Toaster />
       </body>
     </html>
   );

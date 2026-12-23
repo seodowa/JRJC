@@ -3,6 +3,7 @@
 import { Review } from '@/types';
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
 // Helper function to format the date
 const formatDate = (date: Date) => {
@@ -23,7 +24,7 @@ interface RecentFeedbackProps {
 const RecentFeedback = ({ reviews }: RecentFeedbackProps) => {
   const [currentPage, setCurrentPage] = useState(0);
   const [tilesPerPage, setTilesPerPage] = useState(TILES_PER_PAGE_LG);
-  const [animationClass, setAnimationClass] = useState('opacity-100');
+  const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
     const handleResize = () => {
@@ -48,15 +49,11 @@ const RecentFeedback = ({ reviews }: RecentFeedbackProps) => {
   const currentReviews = reviews.slice(startIndex, startIndex + tilesPerPage);
 
   const handleNavigation = (direction: 'prev' | 'next') => {
-    setAnimationClass('opacity-0');
-    setTimeout(() => {
-      if (direction === 'prev') {
-        setCurrentPage(prev => (prev > 0 ? prev - 1 : totalPages > 1 ? totalPages - 1 : 0));
-      } else {
-        setCurrentPage(prev => (prev < totalPages - 1 ? prev + 1 : 0));
-      }
-      setAnimationClass('opacity-100');
-    }, 300); // Match transition duration
+    if (direction === 'prev') {
+      setCurrentPage(prev => (prev > 0 ? prev - 1 : totalPages > 1 ? totalPages - 1 : 0));
+    } else {
+      setCurrentPage(prev => (prev < totalPages - 1 ? prev + 1 : 0));
+    }
   };
 
   return (
@@ -74,9 +71,15 @@ const RecentFeedback = ({ reviews }: RecentFeedbackProps) => {
 
       {reviews.length > 0 && (
         <div className="relative">
-          <div 
-            className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 transition-opacity duration-300 ${animationClass}`}
-          >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentPage}
+              initial={shouldReduceMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+            >
             {currentReviews.map((review) => (
               <div key={review.id} className="flex h-40 min-h-0 flex-col justify-between rounded-md border border-line bg-paper p-4">
                 {/* Top part of the card (title, user, car, rating) */}
@@ -120,7 +123,8 @@ const RecentFeedback = ({ reviews }: RecentFeedbackProps) => {
             {Array.from({ length: tilesPerPage - currentReviews.length }).map((_, index) => (
               <div key={`placeholder-${index}`} className="hidden md:block p-4 border border-transparent rounded-lg h-40" />
             ))}
-          </div>
+            </motion.div>
+          </AnimatePresence>
 
           {totalPages > 1 && (
             <>
@@ -128,13 +132,13 @@ const RecentFeedback = ({ reviews }: RecentFeedbackProps) => {
                 onClick={() => handleNavigation('prev')} 
                 aria-label="Previous" className="absolute top-1/2 -left-4 z-10 -translate-y-1/2 rounded-md border border-ink bg-paper p-1.5 transition-colors hover:bg-ink hover:text-paper"
               >
-                <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
+                <ChevronLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" focusable="false" />
               </button>
               <button 
                 onClick={() => handleNavigation('next')} 
                 aria-label="Next" className="absolute top-1/2 -right-4 z-10 -translate-y-1/2 rounded-md border border-ink bg-paper p-1.5 transition-colors hover:bg-ink hover:text-paper"
               >
-                <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
+                <ChevronRight className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" focusable="false" />
               </button>
             </>
           )}

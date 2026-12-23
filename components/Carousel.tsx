@@ -17,98 +17,62 @@ export default function Carousel({
   const items = React.Children.toArray(children);
   const trackRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const rafRef = useRef<number | null>(null);
-  const programmaticTargetRef = useRef<number | null>(null);
-  const settleTimerRef = useRef<number | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
   const count = items.length;
   const safeActiveIndex = count > 0 ? Math.min(activeIndex, count - 1) : 0;
 
-  const clearSettleTimer = useCallback(() => {
-    if (settleTimerRef.current !== null) {
-      window.clearTimeout(settleTimerRef.current);
-      settleTimerRef.current = null;
-    }
-  }, []);
-
-  const cancelProgrammaticScroll = useCallback(() => {
-    programmaticTargetRef.current = null;
-    clearSettleTimer();
-  }, [clearSettleTimer]);
-
-  const syncActiveSlide = useCallback(() => {
+  useEffect(() => {
     const track = trackRef.current;
     if (!track || count === 0) return;
 
-    const trackRect = track.getBoundingClientRect();
-    const trackCenter = trackRect.left + trackRect.width / 2;
+    slideRefs.current.length = count;
 
-    let closestIndex = 0;
-    let closestDistance = Number.POSITIVE_INFINITY;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const intersecting = entries.filter((entry) => entry.isIntersecting);
+        if (intersecting.length === 0) return;
+
+        const trackRect = track.getBoundingClientRect();
+        const trackCenter = trackRect.left + trackRect.width / 2;
+
+        let bestIndex: number | null = null;
+        let bestDistance = Number.POSITIVE_INFINITY;
+
+        for (const entry of intersecting) {
+          const rawIndex = (entry.target as HTMLElement).dataset.slideIndex;
+          const idx = rawIndex !== undefined ? Number(rawIndex) : Number.NaN;
+          if (!Number.isInteger(idx)) continue;
+
+          const rect = entry.boundingClientRect;
+          const center = rect.left + rect.width / 2;
+          const distance = Math.abs(center - trackCenter);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            bestIndex = idx;
+          }
+        }
+
+        if (bestIndex !== null) {
+          setActiveIndex((prev) => (prev === bestIndex ? prev : bestIndex));
+        }
+      },
+      {
+        root: track,
+        rootMargin: "0px -49% 0px -49%",
+        threshold: 0,
+      }
+    );
 
     for (let i = 0; i < count; i++) {
       const slide = slideRefs.current[i];
-      if (!slide) continue;
-      const slideRect = slide.getBoundingClientRect();
-      const slideCenter = slideRect.left + slideRect.width / 2;
-      const distance = Math.abs(slideCenter - trackCenter);
-      if (distance < closestDistance) {
-        closestDistance = distance;
-        closestIndex = i;
-      }
+      if (slide) observer.observe(slide);
     }
 
-    setActiveIndex((prev) => (prev === closestIndex ? prev : closestIndex));
+    return () => {
+      observer.disconnect();
+    };
   }, [count]);
-
-  const scheduleSettle = useCallback(
-    (delayMs: number) => {
-      clearSettleTimer();
-      settleTimerRef.current = window.setTimeout(() => {
-        settleTimerRef.current = null;
-        programmaticTargetRef.current = null;
-        syncActiveSlide();
-      }, delayMs);
-    },
-    [clearSettleTimer, syncActiveSlide]
-  );
-
-  const handleScroll = useCallback(() => {
-    if (programmaticTargetRef.current !== null) {
-      scheduleSettle(150);
-      return;
-    }
-    if (rafRef.current !== null) return;
-    rafRef.current = window.requestAnimationFrame(() => {
-      rafRef.current = null;
-      syncActiveSlide();
-    });
-  }, [scheduleSettle, syncActiveSlide]);
-
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-
-    const handleScrollEnd = () => {
-      cancelProgrammaticScroll();
-      syncActiveSlide();
-    };
-
-    track.addEventListener("scrollend", handleScrollEnd);
-    return () => {
-      track.removeEventListener("scrollend", handleScrollEnd);
-    };
-  }, [count, cancelProgrammaticScroll, syncActiveSlide]);
-
-  useEffect(() => {
-    return () => {
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
-      }
-      clearSettleTimer();
-    };
-  }, [clearSettleTimer]);
 
   const goToSlide = useCallback(
     (targetIndex: number, options?: { instant?: boolean }) => {
@@ -120,13 +84,6 @@ export default function Carousel({
         "(prefers-reduced-motion: reduce)"
       ).matches;
       const useInstant = Boolean(options?.instant) || prefersReducedMotion;
-
-      if (useInstant) {
-        cancelProgrammaticScroll();
-      } else {
-        programmaticTargetRef.current = wrappedIndex;
-        scheduleSettle(600);
-      }
 
       if (track && slide) {
         const trackRect = track.getBoundingClientRect();
@@ -142,19 +99,17 @@ export default function Carousel({
 
       setActiveIndex(wrappedIndex);
     },
-    [count, cancelProgrammaticScroll, scheduleSettle]
+    [count]
   );
 
   const prevSlide = useCallback(() => {
-    const current = programmaticTargetRef.current ?? safeActiveIndex;
-    const isWrap = count > 2 && current === 0;
-    goToSlide(current - 1, { instant: isWrap });
+    const isWrap = count > 2 && safeActiveIndex === 0;
+    goToSlide(safeActiveIndex - 1, { instant: isWrap });
   }, [count, goToSlide, safeActiveIndex]);
 
   const nextSlide = useCallback(() => {
-    const current = programmaticTargetRef.current ?? safeActiveIndex;
-    const isWrap = count > 2 && current === count - 1;
-    goToSlide(current + 1, { instant: isWrap });
+    const isWrap = count > 2 && safeActiveIndex === count - 1;
+    goToSlide(safeActiveIndex + 1, { instant: isWrap });
   }, [count, goToSlide, safeActiveIndex]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -180,16 +135,13 @@ export default function Carousel({
       <div
         ref={trackRef}
         tabIndex={0}
-        onScroll={handleScroll}
         onKeyDown={handleKeyDown}
-        onTouchStart={cancelProgrammaticScroll}
-        onPointerDown={cancelProgrammaticScroll}
-        onWheel={cancelProgrammaticScroll}
         className="scrollbar-none motion-safe:scroll-smooth relative flex w-full snap-x snap-mandatory items-stretch gap-3 overflow-x-auto py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest sm:gap-5 lg:gap-6"
       >
         {items.map((item, index) => (
           <div
             key={index}
+            data-slide-index={index}
             ref={(el) => {
               slideRefs.current[index] = el;
             }}
