@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/utils/supabase/admin"; // Import supabaseAdmin
@@ -27,7 +28,7 @@ export async function decrypt(input: string): Promise<any> {
   }
 }
 
-export async function getSession() {
+export const getSession = cache(async () => {
   const sessionCookie = (await cookies()).get("session")?.value;
   if (!sessionCookie) return null;
 
@@ -63,6 +64,6 @@ export async function getSession() {
   // --- END: Stale Session Invalidation Check ---
 
   return sessionPayload;
-}
+});
 
 

@@ -14,22 +14,17 @@ import { RealtimeRefresher } from '@/components/admin/dashboard/RealtimeRefreshe
 export default async function DashboardPage() {
   const cardBaseStyle = "rounded-md border border-line bg-surface p-6";
 
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
   // Fetch all data in parallel
-  const [cars, user, ongoingBookings, pendingBookings, allReviews] = await Promise.all([
+  const [cars, user, ongoingBookings, pendingBookings, recentReviews] = await Promise.all([
     fetchDashboardCars(),
     fetchUser(),
     fetchOngoingBookings(),
     fetchPendingBookings(),
-    fetchAllReviews()
+    fetchAllReviews({ since: thirtyDaysAgo }),
   ]);
-
-  // Filter reviews for the last 30 days and sort by recent
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-  const recentReviews = allReviews
-    .filter(review => new Date(review.createdAt) > thirtyDaysAgo)
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   const availableCars = cars.filter(car => car.status_id === 1).length;
   const kpis = [

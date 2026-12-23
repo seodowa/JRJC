@@ -8,8 +8,10 @@ import { RealtimeReviewsRefresher } from '@/components/admin/reviews/RealtimeRev
 export const dynamic = 'force-dynamic';
 
 const AdminReviewsPage = async () => {
-  const reviews = await fetchAllReviews();
-  const cars = await fetchCars();
+  const [reviews, cars] = await Promise.all([
+    fetchAllReviews(),
+    fetchCars(),
+  ]);
 
   return (
     <Suspense fallback={<div className="flex justify-center items-center h-full w-full"><LoadingSpinner /></div>}>
