@@ -23,7 +23,6 @@ const fetchCarsByIds = async (
             Model_Name,
             Year_Model,
             Number_Of_Seats,
-            Available,
             color_code,
             Transmission_Types (
                 Name
@@ -55,7 +54,7 @@ const fetchCarsByIds = async (
             transmission: (transmission?.Name || "Unknown") as Car["transmission"],
             fuelType: (fuel?.Fuel || "Unknown") as Car["fuelType"],
             seats: car.Number_Of_Seats,
-            available: car.Available ?? true,
+            available: true,
             color: car.color_code,
             price: undefined,
             status: undefined,
