@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Filter, Star } from "lucide-react";
 import ReviewCardFull from "@/components/ReviewCardFull";
 import { Review } from "@/types";
-import { updateHelpfulCount } from "@/lib/supabase/mutations/updateReview";
+import { incrementReviewHelpful } from "@/lib/supabase/mutations/updateReview";
 
 interface ReviewsClientProps {
   initialReviews: Review[];
@@ -18,18 +18,20 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
   const [reviews, setReviews] = useState<Review[]>(initialReviews);
   const [helpfulMap, setHelpfulMap] = useState<Record<number, boolean>>({});
 
-  const handleToggleHelpful = (clickedId: number) => {
+  const handleToggleHelpful = async (clickedId: number) => {
+    if (helpfulMap[clickedId]) return;
+
     const target = reviews.find((review) => review.id === clickedId);
     if (!target) return;
 
-    const nextIsHelpful = !helpfulMap[clickedId];
-    const nextCount = Math.max(0, target.helpfulCount + (nextIsHelpful ? 1 : -1));
-    const nextMap = { ...helpfulMap, [clickedId]: nextIsHelpful };
+    const previousMap = helpfulMap;
+    const previousCount = target.helpfulCount;
+    const nextMap = { ...helpfulMap, [clickedId]: true };
 
     setHelpfulMap(nextMap);
     setReviews((prev) =>
       prev.map((review) =>
-        review.id === clickedId ? { ...review, helpfulCount: nextCount } : review
+        review.id === clickedId ? { ...review, helpfulCount: previousCount + 1 } : review
       )
     );
 
@@ -39,7 +41,28 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
       console.error('Failed to save helpful votes to localStorage', error);
     }
 
-    updateHelpfulCount(clickedId, nextCount);
+    const updatedCount = await incrementReviewHelpful(clickedId);
+
+    if (updatedCount === null) {
+      setHelpfulMap(previousMap);
+      setReviews((prev) =>
+        prev.map((review) =>
+          review.id === clickedId ? { ...review, helpfulCount: previousCount } : review
+        )
+      );
+      try {
+        localStorage.setItem('helpfulVotes', JSON.stringify(previousMap));
+      } catch (error) {
+        console.error('Failed to rollback helpful votes in localStorage', error);
+      }
+      return;
+    }
+
+    setReviews((prev) =>
+      prev.map((review) =>
+        review.id === clickedId ? { ...review, helpfulCount: updatedCount } : review
+      )
+    );
   };
 
   const reviewsForDisplay = useMemo(

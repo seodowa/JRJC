@@ -44,12 +44,15 @@ export default function ReviewCardFull({ review, onToggleHelpful }: ReviewCardFu
           )}
         </div>
         <button
+          type="button"
           onClick={handleHelpful}
+          disabled={Boolean(review.isHelpful)}
+          aria-pressed={Boolean(review.isHelpful)}
           className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-            review.isHelpful ? 'bg-forest-tint text-forest' : 'text-ink-2 hover:bg-gray-200'
+            review.isHelpful ? 'cursor-default bg-forest-tint text-forest' : 'text-ink-2 hover:bg-gray-200'
           }`}
         >
-          <ThumbsUp size={16} strokeWidth={1.75} className={review.isHelpful ? 'fill-current' : ''} />
+          <ThumbsUp size={16} strokeWidth={1.75} aria-hidden="true" focusable="false" className={review.isHelpful ? 'fill-current' : ''} />
           Helpful{review.helpfulCount > 0 && <span className="num">({review.helpfulCount})</span>}
         </button>
       </div>

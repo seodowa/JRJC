@@ -105,15 +105,16 @@ export default function ReviewCardPreview({
         <button
           type="button"
           onClick={handleHelpful}
+          disabled={Boolean(review.isHelpful)}
           aria-pressed={Boolean(review.isHelpful)}
           aria-label={
             review.isHelpful
-              ? `Remove helpful vote for ${review.userName}'s review`
+              ? `Marked ${review.userName}'s review as helpful`
               : `Mark ${review.userName}'s review as helpful`
           }
           className={`relative z-10 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3.5 text-xs font-medium transition-colors ${
             review.isHelpful
-              ? "border-green-300 bg-forest-tint text-forest"
+              ? "cursor-default border-green-300 bg-forest-tint text-forest"
               : "border-line bg-paper text-ink-2 hover:border-line-strong hover:bg-gray-200 hover:text-ink"
           }`}
         >
