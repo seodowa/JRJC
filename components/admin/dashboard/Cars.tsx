@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, useRef } from 'react';
 import { DashboardCarData } from "@/types";
 import Badge from "@/components/ui/Badge";
 import { buttonClass } from "@/components/ui/button";
@@ -14,8 +13,8 @@ interface CarsProps {
 }
 
 const Cars: React.FC<CarsProps> = ({ cars }) => {
-  const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const hasLoadedDropdowns = useRef(false);
   const [dropdownData, setDropdownData] = useState({
     brands: [] as string[],
     transmissionTypes: [] as string[],
@@ -24,21 +23,27 @@ const Cars: React.FC<CarsProps> = ({ cars }) => {
   });
 
   useEffect(() => {
+    if (!isModalOpen || hasLoadedDropdowns.current) return;
+    hasLoadedDropdowns.current = true;
     const loadDropdownData = async () => {
-      const [brands, transmissionTypes, fuelTypes, locations] = await Promise.all([
-        fetchManufacturers(),
-        fetchTransmissionTypes(),
-        fetchFuelTypes(),
-        fetchLocations(),
-      ]);
-      setDropdownData({ brands, transmissionTypes, fuelTypes, locations });
+      try {
+        const [brands, transmissionTypes, fuelTypes, locations] = await Promise.all([
+          fetchManufacturers(),
+          fetchTransmissionTypes(),
+          fetchFuelTypes(),
+          fetchLocations(),
+        ]);
+        setDropdownData({ brands, transmissionTypes, fuelTypes, locations });
+      } catch (err) {
+        hasLoadedDropdowns.current = false;
+        console.error("Failed to load car dropdown data:", err);
+      }
     };
     loadDropdownData();
-  }, []);
+  }, [isModalOpen]);
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    router.refresh();
   };
 
   return (

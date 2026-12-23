@@ -9,7 +9,7 @@ import ViewToggle from "@/components/admin/cars/ViewToggle";
 import CarGridView from "@/components/admin/cars/CarGridView";
 import CarListView from "@/components/admin/cars/CarListView";
 import SearchBar from "@/components/SearchBar";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import AddEditCarModal from "@/components/admin/cars/AddEditCarModal";
 import { fetchManufacturers, fetchTransmissionTypes, fetchFuelTypes, fetchLocations } from '@/lib/supabase/queries/client/fetchDropdownData';
 
@@ -34,18 +34,27 @@ const CarsPageClient: React.FC<CarsPageClientProps> = ({ cars, carStatuses, view
     locations: [] as string[],
   });
 
+  const hasLoadedDropdowns = useRef(false);
+
   useEffect(() => {
+    if (!isModalOpen || hasLoadedDropdowns.current) return;
+    hasLoadedDropdowns.current = true;
     const loadDropdownData = async () => {
-      const [brands, transmissionTypes, fuelTypes, locations] = await Promise.all([
-        fetchManufacturers(),
-        fetchTransmissionTypes(),
-        fetchFuelTypes(),
-        fetchLocations(),
-      ]);
-      setDropdownData({ brands, transmissionTypes, fuelTypes, locations });
+      try {
+        const [brands, transmissionTypes, fuelTypes, locations] = await Promise.all([
+          fetchManufacturers(),
+          fetchTransmissionTypes(),
+          fetchFuelTypes(),
+          fetchLocations(),
+        ]);
+        setDropdownData({ brands, transmissionTypes, fuelTypes, locations });
+      } catch (err) {
+        hasLoadedDropdowns.current = false;
+        console.error("Failed to load car dropdown data:", err);
+      }
     };
     loadDropdownData();
-  }, []);
+  }, [isModalOpen]);
 
   // Force grid view on mobile
   useEffect(() => {
@@ -93,7 +102,6 @@ const CarsPageClient: React.FC<CarsPageClientProps> = ({ cars, carStatuses, view
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setCarToEdit(null);
-    router.refresh();
   };
 
   // Matches the visual style of the white container in the 2nd picture

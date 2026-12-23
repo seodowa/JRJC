@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { SpecificBookingDetails } from '@/types/adminBooking';
 import Image from 'next/image';
 import AsyncButton from "@/components/AsyncButton";
-import ExtendBookingModal from './ExtendBookingModal';
+
+const ExtendBookingModal = dynamic(() => import('./ExtendBookingModal'), { ssr: false });
 
 interface BookingDetailsModalProps {
   isOpen: boolean;
@@ -51,24 +53,35 @@ const BookingDetailsModal = ({
 
   // Fetch Signed URL for ID
   useEffect(() => {
-    if (booking?.valid_id_path) {
-      const fetchSignedUrl = async () => {
-        try {
-          const res = await fetch('/api/admin/bookings/signed-url', {
-            method: 'POST',
-            body: JSON.stringify({ path: booking.valid_id_path })
-          });
-          const data = await res.json();
-          if (data.signedUrl) setValidIdUrl(data.signedUrl);
-        } catch (e) {
+    if (!isOpen || !booking?.valid_id_path) {
+      setValidIdUrl(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const fetchSignedUrl = async () => {
+      try {
+        const res = await fetch('/api/admin/bookings/signed-url', {
+          method: 'POST',
+          body: JSON.stringify({ path: booking.valid_id_path }),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!controller.signal.aborted && data.signedUrl) {
+          setValidIdUrl(data.signedUrl);
+        }
+      } catch (e) {
+        if (!controller.signal.aborted) {
           console.error("Failed to fetch ID URL", e);
         }
-      };
-      fetchSignedUrl();
-    } else {
-        setValidIdUrl(null);
-    }
-  }, [booking]);
+      }
+    };
+    fetchSignedUrl();
+
+    return () => {
+      controller.abort();
+    };
+  }, [isOpen, booking?.valid_id_path]);
 
   const handleManualClose = () => {
     if (isOpen) {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { TAdminBooking } from '@/types/adminBooking';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useDebouncedCallback } from 'use-debounce';
@@ -17,8 +18,9 @@ import BookingsTableView from './BookingsTableView';
 import BookingsHeader from './BookingsHeader';
 import BookingDetailsModal from './BookingDetailsModal'; 
 import OngoingBookingModal from './OngoingBookingModal'; 
-import ExtendBookingModal from './ExtendBookingModal'; 
 import ConfirmationModal from '@/components/ConfirmationModal'; // Import ConfirmationModal
+
+const ExtendBookingModal = dynamic(() => import('./ExtendBookingModal'), { ssr: false });
 import { SpecificBookingDetails } from '@/types/adminBooking';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { useToast } from "@/components/toast/use-toast";
@@ -330,10 +332,14 @@ const BookingsPageClient = ({
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    setIsOngoingModalOpen(false); 
+    setIsOngoingModalOpen(false);
     setSelectedBookingIdForModal(null);
     setModalBookingDetails(null);
-    refresh(); 
+  };
+
+  const handleModalSuccess = () => {
+    handleCloseModal();
+    refresh();
   };
 
   // --- MODAL ACTION HANDLERS ---
@@ -433,7 +439,7 @@ const BookingsPageClient = ({
         isOpen={isOngoingModalOpen}
         onClose={handleCloseModal}
         booking={modalBookingDetails}
-        onSuccess={handleCloseModal} 
+        onSuccess={handleModalSuccess} 
         onExtend={handleModalExtend} 
       />
 

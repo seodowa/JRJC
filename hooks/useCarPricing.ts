@@ -1,57 +1,79 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchSpecificCarPricing } from '@/lib/supabase/queries/client/fetchCars';
 import { CarPricing } from '@/types';
 
-export const useCarPricing = (carModelId?: number | null) => {
+export const useCarPricing = (
+  carModelId?: number | null,
+  preloadedPricing?: CarPricing[]
+) => {
   const [pricingData, setPricingData] = useState<CarPricing[]>([]);
-  const [loading, setLoading] = useState(false); // Start as false
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchPricing = async () => {
-      // Don't fetch if no car is selected
-      if (!carModelId) {
-        setPricingData([]);
-        setLoading(false);
-        return;
-      }
+    if (!carModelId) {
+      setPricingData([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
 
+    if (preloadedPricing && preloadedPricing.length > 0) {
+      setPricingData(preloadedPricing);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
+    let cancelled = false;
+    const fetchPricing = async () => {
       try {
         setLoading(true);
-        // Pass carModelId to the service!
         const data = await fetchSpecificCarPricing(carModelId);
-        setPricingData(data);
-        setError(null);
+        if (!cancelled) {
+          setPricingData(data);
+          setError(null);
+        }
       } catch (err) {
-        setError('Failed to load pricing data');
+        if (!cancelled) {
+          setError('Failed to load pricing data');
+        }
         console.error('Error fetching pricing data:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     fetchPricing();
-  }, [carModelId]); // Add carModelId as dependency!
+    return () => {
+      cancelled = true;
+    };
+  }, [carModelId, preloadedPricing]);
 
-  const calculatePrice = (area: string, duration: string): number => {
-    if (!area || !duration || pricingData.length === 0) return 0;
-    
-    const areaPricing = pricingData.find(item => item.Location === area);
-    if (!areaPricing) return 0;
-    
-    if (duration === "12 hours") {
-      return areaPricing.Price_12_Hours || 0;
-    } else if (duration === "24 hours") {
-      return areaPricing.Price_24_Hours;
-    }
-    
-    return 0;
-  };
+  const calculatePrice = useCallback(
+    (area: string, duration: string): number => {
+      if (!area || !duration || pricingData.length === 0) return 0;
 
-  return { 
-    pricingData, 
-    loading, 
-    error, 
-    calculatePrice 
+      const areaPricing = pricingData.find((item) => item.Location === area);
+      if (!areaPricing) return 0;
+
+      if (duration === "12 hours") {
+        return areaPricing.Price_12_Hours || 0;
+      } else if (duration === "24 hours") {
+        return areaPricing.Price_24_Hours;
+      }
+
+      return 0;
+    },
+    [pricingData]
+  );
+
+  return {
+    pricingData,
+    loading,
+    error,
+    calculatePrice,
   };
 };

@@ -1,20 +1,21 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import InputField from "@/components/InputField";
 import { isOptimizableImageSrc } from "@/utils/imageUtils";
 import SelectCar from "@/components/SelectCar";
 import { useCarPricing } from "@/hooks/useCarPricing";
 import { useRentalCalculation } from "@/hooks/useRentalCalculation";
-import PickerProvider from '@/components/ui/PickerProvider';
-import dayjs, { Dayjs } from 'dayjs';
-import { MobileTimePicker } from "@mui/x-date-pickers";
+import dayjs from 'dayjs';
 import { Car } from "@/types";
 import { fetchCars } from "@/lib/supabase/queries/client/fetchCars";
 import { createBooking } from "@/lib/supabase/mutations/createBooking";
-import BookingCalendar from "@/components/BookingCalendar";
 import BookingSummary from "@/components/BookingSummary";
+
+const TimePickerField = dynamic(() => import("@/components/TimePickerField"), { ssr: false });
+const BookingCalendar = dynamic(() => import("@/components/BookingCalendar"), { ssr: false });
 import { buttonClass } from "@/components/ui/button";
 import { sendBookingConfirmationService } from "@/app/services/bookingService";
 import { createClient } from "@/utils/supabase/client"; 
@@ -70,11 +71,10 @@ const BookingPage: React.FC = () => {
   const [idUploadError, setIdUploadError] = useState<string | null>(null);
 
   const [selectedCar, setSelectedCar] = useState<number | null>(null);
-  const { pricingData, loading, error, calculatePrice } = useCarPricing(selectedCar);
   const [selectedCarData, setSelectedCarData] = useState<any>(null);
+  const { pricingData, loading, error, calculatePrice } = useCarPricing(selectedCar, selectedCarData?.price);
   const [showConfirm, setShowConfirm] = useState(false);
   const [currentStep, setCurrentStep] = useState<number>(1);
-  const [selectedTime, setSelectedTime] = useState<Dayjs | null>(null);
   const [cars, setCars] = useState<Car[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -229,7 +229,6 @@ const BookingPage: React.FC = () => {
       setValidIdPath(null);
       setSelectedCar(null);
       setSelectedCarData(null);
-      setSelectedTime(null);
       setDateRangeError(null);
       setCurrentStep(1);
       setNotificationPreferences(['SMS']);
@@ -457,20 +456,19 @@ const BookingPage: React.FC = () => {
                   </div>
                   <div>
                     <label className="field-label">Pick-up time <span className="text-red-500">*</span></label>
-                    <PickerProvider>
-                      <MobileTimePicker label="Select time" value={selectedTime} onChange={(newTime: Dayjs | null) => { setSelectedTime(newTime); const timeString = newTime ? newTime.format('HH:mm') : ''; setRentalInfo(prev => ({ ...prev, time: timeString })); }} ampm={true} minutesStep={30} slotProps={{ textField: { required: true, fullWidth: true, size: "small" } }} />
-                    </PickerProvider>
+                    <TimePickerField
+                      value={rentalInfo.time}
+                      onChange={(timeString) => setRentalInfo((prev) => ({ ...prev, time: timeString }))}
+                    />
                   </div>
                   <div className="md:col-span-2">
-                    <BookingCalendar 
-                        key={refreshKey} 
-                        selectedCar={selectedCarData?.id} 
-                        startDate={rentalInfo.startDate} 
-                        endDate={rentalInfo.endDate} 
-                        onStartDateChange={(date) => setRentalInfo(prev => ({ ...prev, startDate: date }))} 
-                        onEndDateChange={(date) => setRentalInfo(prev => ({ ...prev, endDate: date }))} 
-                        onRangeError={setDateRangeError} 
-                        minDate={dayjs()} 
+                    <BookingCalendar
+                        selectedCar={selectedCarData?.id}
+                        startDate={rentalInfo.startDate}
+                        endDate={rentalInfo.endDate}
+                        onStartDateChange={(date) => setRentalInfo(prev => ({ ...prev, startDate: date }))}
+                        onEndDateChange={(date) => setRentalInfo(prev => ({ ...prev, endDate: date }))}
+                        onRangeError={setDateRangeError}
                     />
                     {dateRangeError && <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-md"><p className="text-sm text-red-700">{dateRangeError}</p></div>}
                   </div>

@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { Car } from '@/types';
 import { createCar, updateCar } from '@/lib/supabase/mutations/cars';
 import AsyncButton from '@/components/AsyncButton';
 import CarPlaceholderIcon from '@/components/icons/CarPlaceholderIcon';
-import ColorPickerModal from '@/components/admin/ColorPickerModal';
 import Image from 'next/image';
-import { Palette } from 'lucide-react'; 
+import { Palette } from 'lucide-react';
+
+const ColorPickerModal = dynamic(() => import('@/components/admin/ColorPickerModal'), { ssr: false });
 
 interface AddEditCarModalProps {
   isOpen: boolean;
@@ -151,8 +153,8 @@ const AddEditCarModal: React.FC<AddEditCarModalProps> = ({
       } else {
         await createCar(formData, imageFile);
       }
-      // Success! Now close.
-      handleManualClose(); 
+      router.refresh();
+      handleManualClose();
     } catch (error) {
       console.error('Failed to save car:', error);
     } finally {
@@ -338,12 +340,14 @@ const AddEditCarModal: React.FC<AddEditCarModalProps> = ({
         </form>
       </div>
       
-      <ColorPickerModal
-        isOpen={isColorPickerOpen}
-        onClose={() => setIsColorPickerOpen(false)}
-        onSelectColor={handleSelectColor}
-        initialColor={formData.color}
-      />
+      {isColorPickerOpen && (
+        <ColorPickerModal
+          isOpen={isColorPickerOpen}
+          onClose={() => setIsColorPickerOpen(false)}
+          onSelectColor={handleSelectColor}
+          initialColor={formData.color}
+        />
+      )}
     </>
   );
 };
