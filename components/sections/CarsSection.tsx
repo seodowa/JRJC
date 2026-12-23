@@ -1,4 +1,5 @@
 import CarCard from "../CarCard";
+import Carousel from "../Carousel";
 import SectionHeader from "../ui/SectionHeader";
 import { fetchCars } from "@/lib/supabase/queries/client/fetchCars";
 import { fetchCMSContentMap } from "@/lib/supabase/queries/cms";
@@ -11,17 +12,40 @@ export default async function CarsSection() {
   const available = cars.filter(car => car.status?.id !== IN_MAINTENANCE);
 
   return (
-    <section className="mx-auto flex max-w-[1440px] flex-col gap-10 px-4 pb-24 sm:px-8 lg:px-16 lg:pb-28">
-      <SectionHeader index="01" label="Fleet" title="Pick what fits the trip.">
-        <p className="num text-xs text-ink-2">{available.length} cars available</p>
-      </SectionHeader>
-      {available.length > 0 ? (
-        <div className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-          {available.map(car => <CarCard key={car.id} car={car} carWashFee={carWashFee} />)}
+    <section aria-labelledby="cars-heading" className="overflow-x-clip pb-20 sm:pb-24 lg:pb-28">
+      <div className="flex flex-col gap-10">
+        <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8 lg:px-16">
+          <SectionHeader
+            index="01"
+            label="Fleet"
+            title="Pick what fits the trip."
+            headingId="cars-heading"
+          >
+            <p className="num text-xs text-ink-2">{available.length} cars available</p>
+          </SectionHeader>
         </div>
-      ) : (
-        <p className="text-ink-2">No cars are available right now. Please check back soon.</p>
-      )}
+
+        {available.length > 0 ? (
+          <>
+            <div className="w-full sm:hidden">
+              <Carousel label="Available fleet" itemLabel="car">
+                {available.map((car) => (
+                  <CarCard key={car.id} car={car} carWashFee={carWashFee} framed />
+                ))}
+              </Carousel>
+            </div>
+            <div className="mx-auto hidden w-full max-w-[1440px] gap-x-6 gap-y-12 sm:grid sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-16">
+              {available.map((car) => (
+                <CarCard key={car.id} car={car} carWashFee={carWashFee} />
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="mx-auto w-full max-w-[1440px] px-4 text-ink-2 sm:px-8 lg:px-16">
+            No cars are available right now. Please check back soon.
+          </p>
+        )}
+      </div>
     </section>
   );
 }
