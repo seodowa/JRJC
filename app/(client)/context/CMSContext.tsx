@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, ReactNode } from 'react';
 import { CMSContent } from '@/types/cms';
 
 interface CMSContextType {
@@ -27,7 +27,7 @@ interface CMSProviderProps {
 
 export const CMSProvider: React.FC<CMSProviderProps> = ({ children, initialContent }) => {
   // Transform array to nested map: section -> key -> item
-  const cmsMap = React.useMemo(() => {
+  const cmsMap = useMemo(() => {
     return initialContent.reduce((acc, item) => {
       if (!acc[item.section]) {
         acc[item.section] = {};
@@ -37,21 +37,35 @@ export const CMSProvider: React.FC<CMSProviderProps> = ({ children, initialConte
     }, {} as Record<string, Record<string, CMSContent>>);
   }, [initialContent]);
 
-  const getText = (section: string, key: string, defaultValue: string = ''): string => {
-    return cmsMap[section]?.[key]?.value || defaultValue;
-  };
+  const getText = useCallback(
+    (section: string, key: string, defaultValue: string = ''): string => {
+      return cmsMap[section]?.[key]?.value || defaultValue;
+    },
+    [cmsMap]
+  );
 
-  const getImage = (section: string, key: string, defaultValue: string = ''): string => {
-    return cmsMap[section]?.[key]?.image_url || defaultValue;
-  };
-  
-  const getNumber = (section: string, key: string, defaultValue: number = 0): number => {
+  const getImage = useCallback(
+    (section: string, key: string, defaultValue: string = ''): string => {
+      return cmsMap[section]?.[key]?.image_url || defaultValue;
+    },
+    [cmsMap]
+  );
+
+  const getNumber = useCallback(
+    (section: string, key: string, defaultValue: number = 0): number => {
       const val = cmsMap[section]?.[key]?.value;
       return val ? parseFloat(val) : defaultValue;
-  }
+    },
+    [cmsMap]
+  );
+
+  const value = useMemo(
+    () => ({ cmsContent: cmsMap, getText, getImage, getNumber }),
+    [cmsMap, getText, getImage, getNumber]
+  );
 
   return (
-    <CMSContext.Provider value={{ cmsContent: cmsMap, getText, getImage, getNumber }}>
+    <CMSContext.Provider value={value}>
       {children}
     </CMSContext.Provider>
   );
